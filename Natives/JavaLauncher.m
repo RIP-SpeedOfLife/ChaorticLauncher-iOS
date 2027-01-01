@@ -12,11 +12,13 @@
 #include <unistd.h>
 
 #include "utils.h"
+#include "janela/janela.h"
 
 #import "ios_uikit_bridge.h"
 #import "JavaLauncher.h"
 #import "LauncherPreferences.h"
 #import "MinecraftOptionUtils.h"
+#import "MinecraftResourceUtils.h"
 #import "PLLogOutputView.h"
 #import "PLProfiles.h"
 
@@ -47,6 +49,11 @@ void init_loadDefaultEnv() {
 
     // Fix white color on banner and sheep, since GL4ES 1.1.5
     setenv("LIBGL_NORMALIZE", "1", 1);
+
+    // Onde o MobileGlues guarda os efeitos ja traduzidos, para abrir mais rapido da segunda vez
+    NSString *mg = [@(getenv("AME_HOME")) stringByAppendingPathComponent:@"mobileglues"];
+    [fm createDirectoryAtPath:mg withIntermediateDirectories:YES attributes:nil error:nil];
+    setenv("MG_DIR_PATH", mg.UTF8String, 1);
 
     // Override OpenGL version to 4.1 for Zink
     setenv("MESA_GL_VERSION_OVERRIDE", "4.1", 1);
@@ -153,6 +160,7 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     BOOL launchJar = NO;
     NSString *gameDir;
     NSString *defaultJRETag;
+    LWJGLKind lwjgl = LWJGL_33;
     NSCAssert(launchTarget, @"Unexpected nil launchTarget");
     if ([launchTarget isKindOfClass:NSDictionary.class]) {
         // Get preferred Java version from current profile
@@ -174,6 +182,12 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
         // Setup RENDERER
         NSString *renderer = [PLProfiles resolveKeyForCurrentProfile:@"renderer"];
         NSLog(@"[JavaLauncher] RENDERER is set to %@\n", renderer);
+        lwjgl = [MinecraftResourceUtils lwjglKind:launchTarget];
+        NSLog(@"[JavaLauncher] LWJGL %d", lwjgl);
+        if (lwjgl >= LWJGL_34 && ([renderer isEqualToString:@"auto"] || [renderer isEqualToString:@ RENDERER_NAME_GL4ES])) {
+            // a 26.x le o nome da biblioteca do OpenGL antes de abrir a janela
+            renderer = @ RENDERER_NAME_MOBILEGLUES;
+        }
         setenv("RENDERER", renderer.UTF8String, 1);
         // Setup gameDir
         gameDir = [NSString stringWithFormat:@"%s/instances/%@/%@",
@@ -240,7 +254,21 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     }
     margv[++margc] = "-Xms128M";
     margv[++margc] = [NSString stringWithFormat:@"-Xmx%dM", allocmem].UTF8String;
-    margv[++margc] = [NSString stringWithFormat:@"-Djava.library.path=%@/Frameworks", NSBundle.mainBundle.bundlePath].UTF8String;
+    NSString *frameworks = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks"];
+    margv[++margc] = lwjgl >= LWJGL_34 ?
+        [NSString stringWithFormat:@"-Djava.library.path=%1$@/lwjgl34:%1$@", frameworks].UTF8String :
+        [NSString stringWithFormat:@"-Djava.library.path=%@", frameworks].UTF8String;
+    if (lwjgl >= LWJGL_34) {
+        margv[++margc] = [NSString stringWithFormat:@"-Dorg.lwjgl.shaderc.libname=%@/libchaosspv.dylib", frameworks].UTF8String;
+        margv[++margc] = "--enable-native-access=ALL-UNNAMED";
+    }
+    if (lwjgl == LWJGL_SDL) {
+        // as bibliotecas da 3.4.1, mais o que a 3.4.3 pede (janela/pontes.c)
+        margv[++margc] = [NSString stringWithFormat:@"-Dorg.lwjgl.libname=%@/libchaoslwjgl.dylib", frameworks].UTF8String;
+        margv[++margc] = [NSString stringWithFormat:@"-Dorg.lwjgl.sdl.libname=%@/libchaossdl.dylib", frameworks].UTF8String;
+        margv[++margc] = "-Dorg.lwjgl.util.NoHashChecks=true";
+        startSdlWindow();
+    }
     margv[++margc] = [NSString stringWithFormat:@"-Duser.dir=%@", gameDir].UTF8String;
     margv[++margc] = [NSString stringWithFormat:@"-Duser.home=%s", getenv("AME_HOME")].UTF8String;
     margv[++margc] = [NSString stringWithFormat:@"-Duser.timezone=%@", NSTimeZone.localTimeZone.name].UTF8String;
@@ -360,7 +388,14 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     init_loadCustomJvmFlags(&margc, (const char **)margv);
     NSLog(@"[Init] Found JLI lib");
 
-    NSString *classpath = [NSString stringWithFormat:@"%@/*", librariesPath];
+    // as pecas da LWJGL dessa versao vem antes; as do jogo que faltam tem de ficar no mesmo lugar que elas
+    NSString *classpath = [NSString stringWithFormat:@"%@/%@/*", librariesPath,
+        @[@"lwjgl33", @"lwjgl34", @"lwjglsdl"][lwjgl]];
+    for (NSDictionary *library in lwjgl >= LWJGL_34 ? launchTarget[@"libraries"] : nil) {
+        if (![MinecraftResourceUtils isGameLWJGL:library[@"name"] kind:lwjgl]) continue;
+        classpath = [classpath stringByAppendingFormat:@":%s/libraries/%@", getenv("GAME_DIR"), library[@"downloads"][@"artifact"][@"path"]];
+    }
+    classpath = [classpath stringByAppendingFormat:@":%@/*", librariesPath];
     if (launchJar) {
         classpath = [classpath stringByAppendingFormat:@":%@", launchTarget];
     }

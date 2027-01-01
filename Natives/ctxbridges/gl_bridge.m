@@ -14,7 +14,10 @@ static EGLDisplay g_EglDisplay;
 static egl_library handle;
 
 void dlsym_EGL() {
-    void* dl_handle = dlopen("@rpath/libtinygl4angle.dylib", RTLD_GLOBAL);
+    // o MobileGlues precisa saber da troca de contexto: a janela passa por ele, e ele chama o ANGLE
+    const char *renderer = getenv("RENDERER");
+    void* dl_handle = dlopen(renderer && !strcmp(renderer, RENDERER_NAME_MOBILEGLUES) ?
+        "@rpath/" RENDERER_NAME_MOBILEGLUES : "@rpath/libtinygl4angle.dylib", RTLD_GLOBAL);
     NSCAssert(dl_handle, @(dlerror()));
     handle.eglBindAPI = dlsym(dl_handle, "eglBindAPI");
     handle.eglChooseConfig = dlsym(dl_handle, "eglChooseConfig");

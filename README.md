@@ -50,6 +50,9 @@ Diatrus
 - [Azul Zulu JDK](https://www.azul.com/downloads/?package=jdk): [GNU GPLv2 License](https://openjdk.java.net/legal/gplv2+ce.html).
 - [LWJGL3](https://github.com/PojavLauncherTeam/lwjgl3): [BSD-3 License](https://github.com/LWJGL/lwjgl3/blob/master/LICENSE.md).
 - [LWJGLX](https://github.com/PojavLauncherTeam/lwjglx) (LWJGL2 API compatibility layer for LWJGL3): unknown license.
+- [LWJGL 3.4.1 for iOS](https://github.com/AngelAuraMC/lwjgl3) and [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross) (Minecraft 26.1+), built from source by `.github/workflows/lwjgl.yml`: BSD-3 / Apache 2.0.
+- [MobileGlues](https://github.com/MobileGL-Dev/MobileGlues): LGPL 2.1, with the patches in `ferramentas/remendos`.
+- The GLFW bridge changes for Minecraft 26.1 and 26.2 come from @ryanmurf ([Amethyst-iOS#293](https://github.com/AngelAuraMC/Amethyst-iOS/pull/293)).
 - [DBNumberedSlider](https://github.com/khanhduytran0/DBNumberedSlider): [Apache 2.0 License](https://github.com/immago/DBNumberedSlider/blob/master/LICENSE)
 - [fishhook](https://github.com/khanhduytran0/fishhook): [BSD-3 License](https://github.com/facebook/fishhook/blob/main/LICENSE).
 - [shaderc](https://github.com/khanhduytran0/shaderc) (used by Vulkan rendering mods): [Apache 2.0 License](https://github.com/google/shaderc/blob/main/LICENSE).

@@ -6,7 +6,7 @@ SOURCES := $(shell find $(SOURCEDIR) -type f -name '*.java')
 CLASSES := $(SOURCES:$(SOURCEDIR)/%.java=$(OUTPUTDIR)/%.class)
 
 TARGETS := $(shell find $(SOURCEDIR) -mindepth 1 -maxdepth 1 -type d)
-TARGETS := $(TARGETS:$(SOURCEDIR)/%=$(OUTPUTDIR)/%.jar)
+TARGETS := $(filter-out $(OUTPUTDIR)/lwjgl.jar,$(TARGETS:$(SOURCEDIR)/%=$(OUTPUTDIR)/%.jar)) $(OUTPUTDIR)/lwjgl33/lwjgl.jar $(OUTPUTDIR)/lwjgl34/lwjgl.jar
 
 # Add all jars to classpath and allow compiling with private API
 JCFLAGS := -cp "$(subst $() $(),:,$(wildcard $(SOURCEDIR)/*/):$(wildcard libs/*/*.jar))" -XDignore.symbol.file
@@ -38,13 +38,14 @@ $(OUTPUTDIR)/launcher.jar: $(CLASSES) check_empty_classes
 	@echo "Creating $@"
 	@$(BOOTJDK)/jar -cf $@ -C $(basename $@) .
 
-$(OUTPUTDIR)/lwjgl.jar: $(CLASSES) check_empty_classes
+# Uma LWJGL por vez no jogo: a 3.3.3 (ate a 1.21.11) e a 3.4.1 (26.1 em diante), as duas com a nossa janela GLFW por cima
+$(OUTPUTDIR)/lwjgl%/lwjgl.jar: $(CLASSES) check_empty_classes
 	@set -e
 	@echo "Creating $@"
-	@mkdir -p $(OUTPUTDIR)/lwjgl_lib
-	@cd $(OUTPUTDIR)/lwjgl_lib && find ../../libs/lwjgl -name 'lwjgl*.jar' -exec $(BOOTJDK)/jar -xf {} \; && rm -rf META-INF
-	@cp -R $(OUTPUTDIR)/lwjgl/* $(OUTPUTDIR)/lwjgl_lib/
-	@$(BOOTJDK)/jar -cf $@ -C $(OUTPUTDIR)/lwjgl_lib .
+	@rm -rf $(OUTPUTDIR)/lib$* && mkdir -p $(OUTPUTDIR)/lib$* $(dir $@)
+	@cd $(OUTPUTDIR)/lib$* && find ../../libs/lwjgl$* -name 'lwjgl*.jar' -exec $(BOOTJDK)/jar -xf {} \; && rm -rf META-INF
+	@cp -R $(OUTPUTDIR)/lwjgl/* $(OUTPUTDIR)/lib$*/
+	@$(BOOTJDK)/jar -cf $@ -C $(OUTPUTDIR)/lib$* .
 
 $(OUTPUTDIR)/patchjna_agent.jar: $(CLASSES)
 	@set -e

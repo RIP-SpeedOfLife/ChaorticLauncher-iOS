@@ -64,6 +64,15 @@ target_link_libraries(tinygl4angle
   "-framework libGLESv2"
 )
 
+# Da 26.1 em diante (janela/): a janela SDL do jogo e o que falta nas bibliotecas da LWJGL 3.4.1.
+# spv.c e pontes.c ficam na frente da biblioteca original, que continua respondendo pelo resto.
+add_library(chaossdl SHARED janela/sdl.c janela/sdl_vazio.c)
+add_library(chaosspv SHARED janela/spv.c)
+target_link_libraries(chaosspv "${CMAKE_CURRENT_LIST_DIR}/resources/Frameworks/lwjgl34/libshaderc.dylib")
+add_library(chaoslwjgl SHARED janela/pontes.c)
+target_include_directories(chaoslwjgl PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
+target_link_libraries(chaoslwjgl "${CMAKE_CURRENT_LIST_DIR}/resources/Frameworks/lwjgl34/liblwjgl.dylib")
+
 # AFNetworking
 add_library(AFNetworking SHARED
   external/AFNetworking/AFNetworking/AFSecurityPolicy.m
@@ -175,6 +184,7 @@ add_executable(AngelAuraAmethyst
   TrackedTextField.m
   egl_bridge.m
   input_bridge_v3.m
+  janela/ponte.m
   ios_uikit_bridge.m
   utils.m
 )

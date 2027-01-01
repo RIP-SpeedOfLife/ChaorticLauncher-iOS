@@ -10,7 +10,7 @@ on:
         description: "So testar: numero da execucao que ja tem o app pronto"
 
 concurrency:
-  group: ios
+  group: ios-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -25,7 +25,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Submodules
-        run: git submodule update --init --recursive --depth 1 || git submodule update --init --recursive
+        run: |
+          git submodule update --init --depth 1 || git submodule update --init
+          bash ferramentas/prepara_mobileglues.sh
       - uses: actions/setup-java@v4
         with:
           distribution: zulu
@@ -79,6 +81,8 @@ jobs:
           - {mac: macos-26, grupo: telas, jogos: "1.20.1 1.21.11"}
           - {mac: macos-26, grupo: meio, jogos: "1.17.1 1.18.2 1.19.4"}
           - {mac: macos-26, grupo: resto, jogos: "1.21.4 1.16.5 1.12.2 1.8.9"}
+          - {mac: macos-26, grupo: glfw, jogos: "26.1.2 26.2"}
+          - {mac: macos-26, grupo: sdl, jogos: "26.3 latest"}
     name: simulador ${{ matrix.grupo }}
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 60

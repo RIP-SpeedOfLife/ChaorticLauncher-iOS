@@ -27,7 +27,10 @@ v = json.load(open(baixa(item["url"], pasta + ".json"), encoding="utf8"))
 fila = [(v["downloads"]["client"]["url"], pasta + ".jar", v["downloads"]["client"]["sha1"])]
 for lib in v["libraries"]:
     a = lib["downloads"].get("artifact")
-    if not a or lib["name"].startswith("org.lwjgl") or "natives" in lib: continue
+    lwjgl = lib["name"].startswith("org.lwjgl")
+    # da 3.4 em diante parte da LWJGL vem do jogo (MinecraftResourceUtils.m)
+    if lwjgl and (lib["name"].count(":") > 2 or not re.match(r"[^:]+:[^:]+:3\.[4-9]", lib["name"])): continue
+    if not a or "natives" in lib: continue
     if lib["name"].startswith("net.java.dev.jna:jna:") and tuple(map(int, re.findall(r"\d+", lib["name"].split(":")[2])[:3])) <= (5, 13, 0):
         a = {"url": "https://repo1.maven.org/maven2/net/java/dev/jna/jna/5.13.0/jna-5.13.0.jar",
              "path": "net/java/dev/jna/jna/5.13.0/jna-5.13.0.jar", "sha1": "1200e7ebeedbe0d10062093f32925a912020e747"}

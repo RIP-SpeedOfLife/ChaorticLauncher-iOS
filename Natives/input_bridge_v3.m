@@ -22,6 +22,7 @@
 #include "glfw_keycodes.h"
 #include "ios_uikit_bridge.h"
 #include "utils.h"
+#include "janela/janela.h"
 
 #include "JavaLauncher.h"
 
@@ -209,12 +210,93 @@ void registerOpenHandler(JNIEnv *env) {
 }
 
 // JNI_OnLoad
-void JNI_OnLoadGLFW() {
-    vmGlfwClass = (*runtimeJNIEnvPtr)->NewGlobalRef(runtimeJNIEnvPtr, (*runtimeJNIEnvPtr)->FindClass(runtimeJNIEnvPtr, "org/lwjgl/glfw/GLFW"));
-    method_internalWindowSizeChanged = (*runtimeJNIEnvPtr)->GetStaticMethodID(runtimeJNIEnvPtr, vmGlfwClass, "internalWindowSizeChanged", "(JII)V");
-    jfieldID field_keyDownBuffer = (*runtimeJNIEnvPtr)->GetStaticFieldID(runtimeJNIEnvPtr, vmGlfwClass, "keyDownBuffer", "Ljava/nio/ByteBuffer;");
-    jobject keyDownBufferJ = (*runtimeJNIEnvPtr)->GetStaticObjectField(runtimeJNIEnvPtr, vmGlfwClass, field_keyDownBuffer);
-    keyDownBuffer = (*runtimeJNIEnvPtr)->GetDirectBufferAddress(runtimeJNIEnvPtr, keyDownBufferJ);
+static void logPendingException(JNIEnv *env, const char *ctx) {
+    jthrowable exc = (*env)->ExceptionOccurred(env);
+    if (exc == NULL) return;
+    (*env)->ExceptionClear(env);
+    jclass throwableCls = (*env)->FindClass(env, "java/lang/Throwable");
+    if (throwableCls == NULL) { (*env)->ExceptionClear(env); return; }
+    jmethodID mToString = (*env)->GetMethodID(env, throwableCls, "toString", "()Ljava/lang/String;");
+    jmethodID mGetCause = (*env)->GetMethodID(env, throwableCls, "getCause", "()Ljava/lang/Throwable;");
+    jthrowable cur = exc;
+    for (int depth = 0; cur != NULL && depth < 5; depth++) {
+        jstring s = (jstring)(*env)->CallObjectMethod(env, cur, mToString);
+        if ((*env)->ExceptionOccurred(env)) { (*env)->ExceptionClear(env); break; }
+        if (s != NULL) {
+            const char *cs = (*env)->GetStringUTFChars(env, s, NULL);
+            NSLog(@"%s: %s%s", ctx, depth ? "caused by: " : "", cs);
+            (*env)->ReleaseStringUTFChars(env, s, cs);
+        }
+        cur = (jthrowable)(*env)->CallObjectMethod(env, cur, mGetCause);
+        if ((*env)->ExceptionOccurred(env)) { (*env)->ExceptionClear(env); break; }
+    }
+}
+
+// JNIEnv is thread-local: callbacks arrive on the UIKit main thread while
+// runtimeJNIEnvPtr belongs to whichever thread loaded the library. Always
+// resolve an env for the calling thread, attaching it to the VM if needed.
+static JNIEnv* getThreadJNIEnv() {
+    if (runtimeJavaVMPtr == NULL) return NULL;
+    JNIEnv *env = NULL;
+    (*runtimeJavaVMPtr)->GetEnv(runtimeJavaVMPtr, (void **)&env, JNI_VERSION_1_4);
+    if (env == NULL) {
+        (*runtimeJavaVMPtr)->AttachCurrentThreadAsDaemon(runtimeJavaVMPtr, (void **)&env, NULL);
+    }
+    return env;
+}
+
+void ensureGLFWBridge() {
+    if (vmGlfwClass != NULL) return;
+    static int attempts = 0;
+    if (attempts >= 8) return;
+    attempts++;
+    JNIEnv *env = getThreadJNIEnv();
+    if (env == NULL) return;
+    jclass localGlfwClass = (*env)->FindClass(env, "org/lwjgl/glfw/GLFW");
+    logPendingException(env, "JNI_OnLoadGLFW: FindClass(GLFW) threw");
+    if (localGlfwClass == NULL) {
+        // FindClass in JNI_OnLoad resolves against the classloader of whichever
+        // class triggered the library load. MC 26.x's native bootstrap can do that
+        // from a loader that cannot see org.lwjgl, so retry via the system
+        // classloader - the LWJGL jar is always on the launch classpath.
+        NSLog(@"JNI_OnLoadGLFW: FindClass failed, retrying via system classloader");
+        jclass clCls = (*env)->FindClass(env, "java/lang/ClassLoader");
+        jclass classCls = (*env)->FindClass(env, "java/lang/Class");
+        if (clCls != NULL && classCls != NULL) {
+            jmethodID mSysCl = (*env)->GetStaticMethodID(env, clCls, "getSystemClassLoader", "()Ljava/lang/ClassLoader;");
+            jobject sysCl = (*env)->CallStaticObjectMethod(env, clCls, mSysCl);
+            jmethodID mForName = (*env)->GetStaticMethodID(env, classCls, "forName", "(Ljava/lang/String;ZLjava/lang/ClassLoader;)Ljava/lang/Class;");
+            jstring name = (*env)->NewStringUTF(env, "org.lwjgl.glfw.GLFW");
+            if (mSysCl != NULL && sysCl != NULL && mForName != NULL && name != NULL) {
+                localGlfwClass = (jclass)(*env)->CallStaticObjectMethod(env, classCls, mForName, name, JNI_FALSE, sysCl);
+            }
+            logPendingException(env, "JNI_OnLoadGLFW: system classloader fallback threw");
+        } else {
+            (*env)->ExceptionClear(env);
+        }
+    }
+    if (localGlfwClass == NULL) {
+        NSLog(@"JNI_OnLoadGLFW: FindClass(org/lwjgl/glfw/GLFW) failed, aborting GLFW native init");
+        return;
+    }
+    vmGlfwClass = (*env)->NewGlobalRef(env, localGlfwClass);
+
+    method_internalWindowSizeChanged = (*env)->GetStaticMethodID(env, vmGlfwClass, "internalWindowSizeChanged", "(JII)V");
+    if (method_internalWindowSizeChanged == NULL) {
+        (*env)->ExceptionDescribe(env);
+        (*env)->ExceptionClear(env);
+        NSLog(@"JNI_OnLoadGLFW: GetStaticMethodID(internalWindowSizeChanged) failed");
+    }
+
+    jfieldID field_keyDownBuffer = (*env)->GetStaticFieldID(env, vmGlfwClass, "keyDownBuffer", "Ljava/nio/ByteBuffer;");
+    if (field_keyDownBuffer == NULL) {
+        (*env)->ExceptionDescribe(env);
+        (*env)->ExceptionClear(env);
+        NSLog(@"JNI_OnLoadGLFW: GetStaticFieldID(keyDownBuffer) failed, aborting GLFW native init");
+        return;
+    }
+    jobject keyDownBufferJ = (*env)->GetStaticObjectField(env, vmGlfwClass, field_keyDownBuffer);
+    keyDownBuffer = (*env)->GetDirectBufferAddress(env, keyDownBufferJ);
 }
 
 jint JNI_OnLoad(JavaVM* vm, void* reserved) {
@@ -225,7 +307,11 @@ jint JNI_OnLoad(JavaVM* vm, void* reserved) {
     registerOpenHandler(env);
     if (!getenv("AME_SKIP_JNI_GLFW")) {
         runtimeJNIEnvPtr = env;
-        JNI_OnLoadGLFW();
+        // GLFW bridge setup is deferred to first use (ensureGLFWBridge).
+        // Doing it here can force org.lwjgl.glfw.GLFW.<clinit> while
+        // org.lwjgl.system.MemoryUtil is itself mid-init on this thread
+        // (MC 26.x native bootstrap), leaving MemoryUtil.UNSAFE null and
+        // permanently poisoning the GLFW class.
     }
 
     return JNI_VERSION_1_4;
@@ -259,7 +345,11 @@ ADD_CALLBACK_WWIN(WindowSize)
 void handleFramebufferSizeJava(void* window, int w, int h) {
     if(GLFW_invoke_CursorEnter)GLFW_invoke_CursorEnter(window, 1);
     if(GLFW_invoke_WindowPos)GLFW_invoke_WindowPos(window, 0, 0);
-    (*runtimeJNIEnvPtr)->CallStaticVoidMethod(runtimeJNIEnvPtr, vmGlfwClass, method_internalWindowSizeChanged, (long)window, w, h);
+    ensureGLFWBridge();
+    if (vmGlfwClass == NULL || method_internalWindowSizeChanged == NULL) return;
+    JNIEnv *env = getThreadJNIEnv();
+    if (env == NULL) return;
+    (*env)->CallStaticVoidMethod(env, vmGlfwClass, method_internalWindowSizeChanged, (long)window, w, h);
 }
 
 void pojavPumpEvents(void* window) {
@@ -435,6 +525,10 @@ void CallbackBridge_nativeSetInputReady(BOOL inputReady) {
 }
 
 BOOL CallbackBridge_nativeSendChar(jchar codepoint /* jint codepoint */) {
+    if (sdlEvent) {
+        sdlEvent(E_CHAR, codepoint, 0, 0, 0, 0);
+        return YES;
+    }
     if (GLFW_invoke_Char && isInputReady) {
         if (isUseStackQueueCall) {
             sendData(EVENT_TYPE_CHAR, codepoint, 0, 0, 0);
@@ -448,6 +542,7 @@ BOOL CallbackBridge_nativeSendChar(jchar codepoint /* jint codepoint */) {
 }
 
 BOOL CallbackBridge_nativeSendCharMods(jchar codepoint, int mods) {
+    if (sdlEvent) return NO; // a letra ja vai pelo SendChar
     if (GLFW_invoke_CharMods && isInputReady) {
         if (isUseStackQueueCall) {
             sendData(EVENT_TYPE_CHAR_MODS, (unsigned int) codepoint, mods, 0, 0);
@@ -466,6 +561,24 @@ JNIEXPORT void JNICALL Java_org_lwjgl_glfw_CallbackBridge_nativeSendCursorEnter(
 }
 */
 void CallbackBridge_nativeSendCursorPos(char event, CGFloat x, CGFloat y) {
+    if (sdlEvent) {
+        if (!isGrabbing) {
+            if (event == ACTION_MOVE_MOTION) {
+                x += cursorX;
+                y += cursorY;
+            }
+            cLastX = cursorX = x;
+            cLastY = cursorY = y;
+            sdlEvent(E_POS, 0, 0, 0, x, y);
+        } else if (event == ACTION_MOVE_MOTION) {
+            sdlEvent(E_LOOK, 0, 0, 0, x, y);
+        } else if (event == ACTION_MOVE) {
+            sdlEvent(E_LOOK, 0, 0, 0, x - cLastX, y - cLastY);
+            cLastX = cursorX = x;
+            cLastY = cursorY = y;
+        }
+        return;
+    }
     if (!GLFW_invoke_CursorPos || !isInputReady) return;
 
     switch (event) {
@@ -529,8 +642,11 @@ char getKeyModifiers(int key, int action) {
 }
 
 void CallbackBridge_nativeSendKey(int key, int scancode, int action, int mods) {
-    if (GLFW_invoke_Key && isInputReady) {
-        keyDownBuffer[MAX(0, key-31)]=(jbyte)action;
+    if (sdlEvent) {
+        sdlEvent(E_KEY, key, action, mods, 0, 0);
+    } else if (GLFW_invoke_Key && isInputReady) {
+        if (keyDownBuffer == NULL) ensureGLFWBridge();
+        if (keyDownBuffer != NULL) keyDownBuffer[MAX(0, key-31)]=(jbyte)action;
         if (mods == 0) {
             mods = getKeyModifiers(key, action);
         }
@@ -551,6 +667,10 @@ void CallbackBridge_nativeSendKey(int key, int scancode, int action, int mods) {
 }
 
 void CallbackBridge_nativeSendMouseButton(int button, int action, int mods) {
+    if (sdlEvent) {
+        if (button >= 0) sdlEvent(E_MOUSE, button, action, mods, 0, 0);
+        return;
+    }
     if (isInputReady) {
         if (button == -1) {
         } else if (GLFW_invoke_MouseButton) {
@@ -570,6 +690,10 @@ void CallbackBridge_nativeSendMouseButton(int button, int action, int mods) {
 void CallbackBridge_nativeSendScreenSize(int width, int height) {
     windowWidth = width;
     windowHeight = height;
+    if (sdlEvent) {
+        sdlEvent(E_SIZE, width, height, 0, 0, 0);
+        return;
+    }
     
     if (isInputReady) {
         if (GLFW_invoke_FramebufferSize) {
@@ -592,6 +716,10 @@ void CallbackBridge_nativeSendScreenSize(int width, int height) {
 }
 
 void CallbackBridge_nativeSendScroll(CGFloat xoffset, CGFloat yoffset) {
+    if (sdlEvent) {
+        sdlEvent(E_SCROLL, 0, 0, 0, xoffset, yoffset);
+        return;
+    }
     if (GLFW_invoke_Scroll && isInputReady) {
         if (isUseStackQueueCall) {
             sendDataFloat(EVENT_TYPE_SCROLL, xoffset, yoffset, 0, 0);

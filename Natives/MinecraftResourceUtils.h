@@ -6,8 +6,12 @@
 #define TYPE_OLDBETA 3
 #define TYPE_OLDALPHA 4
 
+typedef enum { LWJGL_33, LWJGL_34, LWJGL_SDL } LWJGLKind;
+
 @interface MinecraftResourceUtils : NSObject
 
++ (LWJGLKind)lwjglKind:(NSDictionary *)json;
++ (BOOL)isGameLWJGL:(NSString *)library kind:(LWJGLKind)kind;
 + (void)processVersion:(NSMutableDictionary *)json inheritsFrom:(NSMutableDictionary *)inheritsFrom;
 + (void)tweakVersionJson:(NSMutableDictionary *)json;
 

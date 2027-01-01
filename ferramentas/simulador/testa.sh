@@ -3,6 +3,7 @@
 # uso: testa.sh <App.app> <versões do Minecraft...>
 mkdir -p fotos; app=$1; shift
 id=io.github.ripspeedoflife.chaortic
+codesign -f -s - "$app"/Frameworks/lwjgl34/*.dylib 2>&1 | tail -1   # dentro de pasta o --deep nao assina
 codesign -f --deep -s - "$app" 2>&1 | tail -2
 vtool -show-build "$app/AngelAuraAmethyst" | head -8
 xcrun simctl list devices available > fotos/aparelhos.txt; grep -E "^--|iPhone|iPad" fotos/aparelhos.txt | head -30

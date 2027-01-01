@@ -67,7 +67,29 @@
     }
 }
 
+// Qual LWJGL a versao usa: 3.3 (ate a 1.21.11, e a 2 imitada), 3.4 com GLFW (26.1 e 26.2) ou 3.4 com SDL (26.3 em diante).
+// O jogo diz pela lista de bibliotecas; o nome da versao nao serve em modpack nem snapshot.
++ (LWJGLKind)lwjglKind:(NSDictionary *)json {
+    LWJGLKind kind = LWJGL_33;
+    for (NSDictionary *library in json[@"libraries"]) {
+        NSArray<NSString *> *name = [library[@"name"] componentsSeparatedByString:@":"];
+        if (name.count < 3 || ![name[0] isEqualToString:@"org.lwjgl"]) continue;
+        if ([name[1] isEqualToString:@"lwjgl-sdl"]) return LWJGL_SDL;
+        NSArray<NSString *> *v = [name[2] componentsSeparatedByString:@"."];
+        if (v.count > 1 && (v[0].intValue > 3 || (v[0].intValue == 3 && v[1].intValue >= 4))) kind = LWJGL_34;
+    }
+    return kind;
+}
+
+// Da 3.4 em diante, o que vem do proprio jogo: com SDL todas as partes em Java; com GLFW so a que o app nao traz.
++ (BOOL)isGameLWJGL:(NSString *)library kind:(LWJGLKind)kind {
+    NSArray<NSString *> *name = [library componentsSeparatedByString:@":"];
+    return name.count == 3 && [name[0] isEqualToString:@"org.lwjgl"] &&
+        (kind == LWJGL_SDL || (kind == LWJGL_34 && [name[1] isEqualToString:@"lwjgl-jemalloc"]));
+}
+
 + (void)tweakVersionJson:(NSMutableDictionary *)json {
+    LWJGLKind lwjgl = [self lwjglKind:json];
     // Exclude some libraries
     for (NSMutableDictionary *library in json[@"libraries"]) {
         library[@"skip"] = @(
@@ -80,6 +102,10 @@
 
         NSString *versionStr = [library[@"name"] componentsSeparatedByString:@":"][2];
         NSArray<NSString *> *version = [versionStr componentsSeparatedByString:@"."];
+        if (lwjgl >= LWJGL_34 && [self isGameLWJGL:library[@"name"] kind:lwjgl]) {
+            library[@"skip"] = @NO;
+            continue;
+        }
         if ([library[@"name"] hasPrefix:@"net.java.dev.jna:jna:"]) {
             // Special handling for LabyMod 1.8.9 and Forge 1.12.2(?)
             // we have libjnidispatch 5.13.0 in Frameworks directory

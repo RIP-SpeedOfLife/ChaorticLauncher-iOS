@@ -1,0 +1,11 @@
+diff --git a/MobileGlues-cpp/glx/lookup.cpp b/MobileGlues-cpp/glx/lookup.cpp
+--- a/MobileGlues-cpp/glx/lookup.cpp
++++ b/MobileGlues-cpp/glx/lookup.cpp
+@@ -51,5 +51,6 @@
+     LOG()
+     std::string real_func_name = handle_multidraw_func_name(std::string(name));
+ #ifdef __APPLE__
+-    return dlsym((void*)(~(uintptr_t)0), real_func_name.c_str());
++    // RTLD_SELF: with RTLD_NEXT the game got the raw ANGLE functions (found by ryanmurf)
++    return dlsym(RTLD_SELF, real_func_name.c_str());
+ #else

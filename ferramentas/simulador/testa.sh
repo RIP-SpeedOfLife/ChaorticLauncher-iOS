@@ -33,7 +33,7 @@ joga() { # versão[:motor gráfico]
     sleep 4; l="$dados/Documents/latestlog.txt"
     if grep -qE "Sound engine started|Starting up SoundSystem" "$l"; then r=abriu; sleep 15; break; fi
     vivo || { r=FECHOU; break; }
-    grep -qE "^exit\(.*called" "$l" && { r="saiu com erro"; break; }
+    grep -qE "^exit\(.*called|Game crashed!|^# A fatal error" "$l" && { r="saiu com erro"; break; }
     [ $i = 8 ] && xcrun simctl io "$d" screenshot "fotos/jogo-$n-inicio.png" 2>/dev/null
   done
   guarda "jogo-$n"; vivo || r=FECHOU

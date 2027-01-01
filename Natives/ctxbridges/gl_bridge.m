@@ -38,7 +38,11 @@ void dlsym_EGL() {
 
 // So no simulador: ele diz que a GPU nao e de nenhuma familia da Apple e o ANGLE entao recusa o OpenGL ES 3,
 // que ali funciona (o proprio ANGLE, compilado para o simulador, libera).
-static void simulator_gpu() {
+// Tem de vir antes de carregar o tradutor: o MobileGlues ja liga o EGL ao ser carregado.
+void gl_simulator_gpu() {
+    static BOOL done = NO;
+    if (done || !getenv("SIMULATOR_DEVICE_NAME")) return;
+    done = YES;
     id (*create)(void) = dlsym(RTLD_DEFAULT, "MTLCreateSystemDefaultDevice");
     id device = create ? create() : nil;
     Method m = class_getInstanceMethod([device class], @selector(supportsFamily:));
@@ -53,7 +57,6 @@ static void simulator_gpu() {
 
 static bool gl_init() {
     dlsym_EGL();
-    if (getenv("SIMULATOR_DEVICE_NAME")) simulator_gpu();
 
     g_EglDisplay = handle.eglGetDisplay(EGL_DEFAULT_DISPLAY);
     if (g_EglDisplay == EGL_NO_DISPLAY) {

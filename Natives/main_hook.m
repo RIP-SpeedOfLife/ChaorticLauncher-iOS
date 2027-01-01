@@ -45,6 +45,8 @@ void hooked_abort() {
 
 void hooked___assert_rtn(const char* func, const char* file, int line, const char* failedexpr)
 {
+    if (!failedexpr) failedexpr = "";
+    if (!file) file = "";
     if (func == NULL) {
         fprintf(stderr, "Assertion failed: (%s), file %s, line %d.\n", failedexpr, file, line);
     } else {

@@ -16,6 +16,7 @@
 
 #include "glfw_keycodes.h"
 #include "ctxbridges/bridge_tbl.h"
+#include "ctxbridges/gl_bridge.h"
 #include "ctxbridges/osmesa_internal.h"
 #include "utils.h"
 
@@ -42,6 +43,7 @@ void* pojavGetCurrentContext() {
 }
 
 int pojavInit(BOOL useStackQueue) {
+    gl_simulator_gpu();
     clientAPI = GLFW_OPENGL_API;
     isInputReady = 1;
     isUseStackQueueCall = useStackQueue;

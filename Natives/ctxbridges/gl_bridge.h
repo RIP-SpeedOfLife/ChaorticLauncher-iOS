@@ -34,3 +34,4 @@ typedef struct {
 } gl_render_window_t;
 
 void set_gl_bridge_tbl();
+void gl_simulator_gpu();

@@ -78,8 +78,8 @@ jobs:
         include:
           - {mac: macos-26, grupo: telas, jogos: "1.20.1 1.21.11"}
           - {mac: macos-26, grupo: novas, jogos: "1.21.4 26.1.2 26.2 latest"}
-          - {mac: macos-26, grupo: antigas, jogos: "1.7.10 1.8.9 1.12.2 1.16.5"}
-          - {mac: macos-26, grupo: meio, jogos: "1.14.4 1.17.1 1.18.2 1.19.4"}
+          - {mac: macos-15, grupo: antigas, jogos: "1.7.10 1.8.9 1.12.2 1.16.5"}
+          - {mac: macos-15, grupo: meio, jogos: "1.14.4 1.17.1 1.18.2 1.19.4"}
           - {mac: macos-26, grupo: motores, jogos: "1.16.5:libOSMesa.8.dylib 1.20.1:libOSMesa.8.dylib 1.20.1:libtinygl4angle.dylib"}
     name: simulador ${{ matrix.grupo }}
     runs-on: ${{ matrix.mac }}

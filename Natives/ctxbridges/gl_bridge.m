@@ -1,6 +1,9 @@
 #import <Foundation/Foundation.h>
 #import "SurfaceViewController.h"
 
+#import <Metal/Metal.h>
+#include <objc/runtime.h>
+
 #include <dlfcn.h>
 #include "bridge_tbl.h"
 #include "environ.h"
@@ -33,8 +36,24 @@ void dlsym_EGL() {
     handle.eglGetCurrentSurface = dlsym(dl_handle, "eglGetCurrentSurface");
 }
 
+// So no simulador: ele diz que a GPU nao e de nenhuma familia da Apple e o ANGLE entao recusa o OpenGL ES 3,
+// que ali funciona (o proprio ANGLE, compilado para o simulador, libera).
+static void simulator_gpu() {
+    id (*create)(void) = dlsym(RTLD_DEFAULT, "MTLCreateSystemDefaultDevice");
+    id device = create ? create() : nil;
+    Method m = class_getInstanceMethod([device class], @selector(supportsFamily:));
+    if (!m) return;
+    BOOL (*orig)(id, SEL, NSInteger) = (void *)method_getImplementation(m);
+    NSLog(@"[Simulator] GPU %@, Apple3 %d, Apple4 %d, Mac2 %d", [device name], orig(device, @selector(supportsFamily:), 1003),
+        orig(device, @selector(supportsFamily:), 1004), orig(device, @selector(supportsFamily:), 2002));
+    method_setImplementation(m, imp_implementationWithBlock(^BOOL(id self, NSInteger family) {
+        return (family >= 1001 && family <= 1004) || orig(self, @selector(supportsFamily:), family);
+    }));
+}
+
 static bool gl_init() {
     dlsym_EGL();
+    if (getenv("SIMULATOR_DEVICE_NAME")) simulator_gpu();
 
     g_EglDisplay = handle.eglGetDisplay(EGL_DEFAULT_DISPLAY);
     if (g_EglDisplay == EGL_NO_DISPLAY) {

@@ -529,10 +529,10 @@ static void installQueue(NSMutableArray<NSString *> *queue, NSMutableSet *seen, 
     [self.body addArrangedSubview:self.top];
     [self.body addArrangedSubview:segments(@[@"Mods", CT(@"Texturas", @"Textures", @"Texturas"), @"Shaders"], 0, ^(NSInteger i) {
         weakSelf.kind = i;
-        [weakSelf find:NO];
+        [weakSelf searchStore:NO];
     })];
     self.search = searchField(CT(@"Buscar no Modrinth...", @"Search Modrinth...", @"Buscar en Modrinth..."));
-    [self.search addAction:[UIAction actionWithHandler:^(UIAction *a) { [weakSelf find:NO]; }] forControlEvents:UIControlEventEditingDidEndOnExit];
+    [self.search addAction:[UIAction actionWithHandler:^(UIAction *a) { [weakSelf searchStore:NO]; }] forControlEvents:UIControlEventEditingDidEndOnExit];
     [self.body addArrangedSubview:self.search];
     self.list = [UIStackView new];
     self.list.axis = UILayoutConstraintAxisVertical;
@@ -551,10 +551,10 @@ static void installQueue(NSMutableArray<NSString *> *queue, NSMutableSet *seen, 
 - (void)refresh {
     [self clear:self.top];
     [self.top addArrangedSubview:instanceButton(self)];
-    [self find:NO];
+    [self searchStore:NO];
 }
 
-- (void)find:(BOOL)more {
+- (void)searchStore:(BOOL)more {
     NSInteger token = ++self.token;
     if (!more) {
         [self.hits removeAllObjects];
@@ -625,7 +625,7 @@ static void installQueue(NSMutableArray<NSString *> *queue, NSMutableSet *seen, 
     }
     if (self.status) [self.list addArrangedSubview:chLabel(self.status, 15, CH_MUTED, NO)];
     else if ((NSInteger)self.hits.count < self.total) [self.list addArrangedSubview:chButton(CT(@"Mais resultados", @"More results", @"Más resultados"),
-        CH_CARD_H, CH_CREAM, ^(UIButton *b) { [weakSelf find:YES]; })];
+        CH_CARD_H, CH_CREAM, ^(UIButton *b) { [weakSelf searchStore:YES]; })];
 }
 
 - (void)icon:(id)address into:(UIImageView *)view {

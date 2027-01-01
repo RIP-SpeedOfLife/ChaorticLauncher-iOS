@@ -24,6 +24,10 @@ static NSArray<NSString *> *profileNames(void) {
     return [[PLProfiles.current.profiles allKeys] sortedArrayUsingSelector:@selector(localizedStandardCompare:)];
 }
 
+static NSString *shownName(NSString *name) {
+    return [name isEqualToString:@"(Default)"] ? CT(@"Última versão", @"Latest version", @"Última versión") : name;
+}
+
 static NSString *versionOf(NSDictionary *profile) {
     NSString *v = profile[@"lastVersionId"] ?: @"";
     if ([v isEqualToString:@"latest-release"]) return getPrefObject(@"internal.latest_version.release") ?: v;
@@ -123,9 +127,11 @@ static void sheet(UIViewController *vc, UIView *from, NSString *title, NSArray<N
 static UIButton *instanceButton(ChaorticPage *page) {
     __weak ChaorticPage *weakPage = page;
     NSString *now = PLProfiles.current.selectedProfileName ?: @"";
-    return chButton([NSString stringWithFormat:@"%@: %@ ▾", CT(@"Instância", @"Instance", @"Instancia"), now], CH_CARD_H, CH_CREAM, ^(UIButton *b) {
+    return chButton([NSString stringWithFormat:@"%@: %@ ▾", CT(@"Instância", @"Instance", @"Instancia"), shownName(now)], CH_CARD_H, CH_CREAM, ^(UIButton *b) {
         NSArray *names = profileNames();
-        sheet(weakPage, b, CT(@"Escolha a instância", @"Choose the instance", @"Elige la instancia"), names, NO, ^(NSInteger i) {
+        NSMutableArray *shown = [NSMutableArray new];
+        for (NSString *n in names) [shown addObject:shownName(n)];
+        sheet(weakPage, b, CT(@"Escolha a instância", @"Choose the instance", @"Elige la instancia"), shown, NO, ^(NSInteger i) {
             PLProfiles.current.selectedProfileName = names[i];
             [weakPage refresh];
         });
@@ -238,7 +244,7 @@ static UIButton *instanceButton(ChaorticPage *page) {
     for (NSString *name in profileNames()) {
         NSMutableDictionary *p = PLProfiles.current.profiles[name];
         UIStackView *c = [self cardIn:self.body];
-        [c addArrangedSubview:chLabel([name isEqualToString:@"(Default)"] ? CT(@"Última versão", @"Latest version", @"Última versión") : name, 18, CH_CREAM, YES)];
+        [c addArrangedSubview:chLabel(shownName(name), 18, CH_CREAM, YES)];
         NSString *loader = loaderOf(p), *mc = minecraftOf(p);
         [c addArrangedSubview:chLabel(loader ? [NSString stringWithFormat:@"%@ · %@", mc, loader.capitalizedString] : mc, 14, CH_MUTED, NO)];
         [c addArrangedSubview:chButton(CT(@"Jogar", @"Play", @"Jugar"), CH_GOLD, CH_ON_GOLD, ^(UIButton *b) {
@@ -247,7 +253,7 @@ static UIButton *instanceButton(ChaorticPage *page) {
         UIButton *mods = chButton(@"Mods", CH_CARD_H, CH_CREAM, ^(UIButton *b) {
             ChaorticModsViewController *vc = [ChaorticModsViewController new];
             vc.dir = gameDirOf(p);
-            vc.title = name;
+            vc.title = shownName(name);
             [nav pushViewController:vc animated:YES];
         });
         UIButton *edit = chButton(CT(@"Editar", @"Edit", @"Editar"), CH_CARD_H, CH_CREAM, ^(UIButton *b) {

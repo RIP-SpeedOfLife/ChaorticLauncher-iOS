@@ -3,8 +3,11 @@ name: iOS
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", ".github/ISSUE_TEMPLATE/**"]
+    paths-ignore: ["**.md", ".github/**", "ferramentas/simulador/**"]
   workflow_dispatch:
+    inputs:
+      run:
+        description: "So testar: numero da execucao que ja tem o app pronto"
 
 concurrency:
   group: ios
@@ -12,9 +15,11 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   ipa:
+    if: ${{ !inputs.run }}
     runs-on: macos-15-intel   # os de chip Apple vivem lotados
     timeout-minutes: 90
     steps:
@@ -66,6 +71,7 @@ jobs:
 
   simulador:
     needs: ipa
+    if: ${{ !cancelled() && (needs.ipa.result == 'success' || inputs.run) }}
     strategy:
       fail-fast: false
       matrix:
@@ -77,10 +83,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: app-simulador
+          run-id: ${{ inputs.run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Simulator
         run: |
           tar -xzf simulador.tgz
-          bash ferramentas/simulador/testa.sh AngelAuraAmethyst.app 1.20.1 1.16.5 1.21.4 latest
+          bash ferramentas/simulador/testa.sh AngelAuraAmethyst.app 1.20.1 1.21.4 latest 1.16.5 1.16.5:libOSMesa.8.dylib 1.20.1:libmobileglues.dylib 1.20.1:libOSMesa.8.dylib
       - uses: actions/upload-artifact@v4
         if: always()
         with:

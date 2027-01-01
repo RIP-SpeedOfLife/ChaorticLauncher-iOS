@@ -1,21 +1,23 @@
 """Prepara uma versão do Minecraft no app instalado no simulador (só para o teste automático).
-uso: prepara_jogo.py <Documents do app> <versão>"""
-import hashlib, json, os, plistlib, re, sys, urllib.request
+uso: prepara_jogo.py <Documents do app> <versão>[:motor gráfico]"""
+import hashlib, json, os, plistlib, re, subprocess, sys, time, urllib.request, zipfile
 from concurrent.futures import ThreadPoolExecutor
 
-casa, versao = sys.argv[1:3]
+casa = sys.argv[1]
+versao, _, motor = sys.argv[2].partition(":")
 jogo = os.path.join(casa, "instances/default")
 
 def baixa(url, destino, sha=None):
     if os.path.exists(destino): return destino
     os.makedirs(os.path.dirname(destino), exist_ok=True)
-    for vez in range(4):
+    for vez in range(8):
         try:
             dados = urllib.request.urlopen(url, timeout=60).read()
             if sha and hashlib.sha1(dados).hexdigest() != sha: raise OSError("sha1 " + url)
             open(destino, "wb").write(dados); return destino
         except OSError:
-            if vez == 3: raise
+            if vez == 7: raise
+            time.sleep(1 + vez)
 
 lista = json.load(urllib.request.urlopen("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"))
 if versao == "latest": versao = lista["latest"]["release"]
@@ -33,7 +35,24 @@ for lib in v["libraries"]:
 indice = json.load(open(baixa(v["assetIndex"]["url"], f"{jogo}/assets/indexes/{v['assetIndex']['id']}.json"), encoding="utf8"))
 for o in indice["objects"].values():
     h = o["hash"]; fila.append((f"https://resources.download.minecraft.net/{h[:2]}/{h}", f"{jogo}/assets/objects/{h[:2]}/{h}", h))
-with ThreadPoolExecutor(48) as p: list(p.map(lambda f: baixa(*f), fila))
+with ThreadPoolExecutor(16) as p: list(p.map(lambda f: baixa(*f), fila))
+
+# O app troca a plataforma da biblioteca do JNA quando ela carrega. No iPhone ele contorna a assinatura;
+# o Mac do simulador não deixa, então aqui ela já vai trocada e assinada.
+for _, jar, _ in fila:
+    if "/net/java/dev/jna/jna/" not in jar: continue
+    nome = "com/sun/jna/darwin-aarch64/libjnidispatch.jnilib"
+    with zipfile.ZipFile(jar) as z: partes = {n: z.read(n) for n in z.namelist()}
+    lib = "/tmp/jnidispatch.dylib"
+    open(lib, "wb").write(partes[nome])
+    roda = lambda *c: subprocess.run(c, check=True, capture_output=True, text=True).stdout
+    for dep in set(re.findall(r"^\s+(/System\S+/Versions/\w+/\S+)", roda("otool", "-L", lib), re.M)):
+        roda("install_name_tool", "-change", dep, re.sub(r"/Versions/\w+", "", dep), lib)
+    roda("vtool", "-set-build-version", "7", "14.0", "17.0", "-replace", "-output", lib, lib)
+    roda("codesign", "-f", "-s", "-", lib)
+    partes[nome] = open(lib, "rb").read()
+    with zipfile.ZipFile(jar, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, d in partes.items(): z.writestr(n, d)
 
 json.dump({"username": "Teste", "profileId": "00000000-0000-0000-0000-000000000000"}, open(casa + "/accounts/Teste.json", "w"))
 json.dump({"profiles": {"Teste": {"name": "Teste", "lastVersionId": versao}}, "selectedProfile": "Teste"},
@@ -42,6 +61,8 @@ arq = casa + "/launcher_preferences_v2.plist"
 pref = plistlib.load(open(arq, "rb"))
 pref["internal"]["selected_account"] = "Teste"
 pref["debug"]["debug_skip_wait_jit"] = True
+pref["general"]["check_sha"] = False
+pref["video"]["renderer"] = motor or "auto"
 for k in pref["warnings"]: pref["warnings"][k] = False
 plistlib.dump(pref, open(arq, "wb"))
 print(versao, "Java", v.get("javaVersion", {}).get("majorVersion"), len(fila), "arquivos")

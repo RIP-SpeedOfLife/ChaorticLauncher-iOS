@@ -24,19 +24,21 @@ abre() { # etiqueta lingua [aba]
   if vivo; then echo "$1: aberto"; else echo "$1: FECHOU"; falhas="$falhas $1"; tail -30 "fotos/$1-log.txt"; fi
   xcrun simctl terminate "$d" "$id"
 }
-joga() { # versão
-  python3 "$(dirname "$0")/prepara_jogo.py" "$dados/Documents" "$1" || { falhas="$falhas baixar-$1"; return; }
+joga() { # versão[:motor gráfico]
+  local n=${1//:/-}
+  python3 "$(dirname "$0")/prepara_jogo.py" "$dados/Documents" "$1" || { falhas="$falhas baixar-$n"; return; }
   SIMCTL_CHILD_CHAORTIC_JOGAR=1 xcrun simctl launch "$d" "$id"
   local r=demorou
   for i in $(seq 60); do
     sleep 4; l="$dados/Documents/latestlog.txt"
     if grep -qE "Sound engine started|Starting up SoundSystem" "$l"; then r=abriu; sleep 15; break; fi
     vivo || { r=FECHOU; break; }
-    [ $i = 8 ] && xcrun simctl io "$d" screenshot "fotos/jogo-$1-inicio.png" 2>/dev/null
+    grep -qE "^exit\(.*called" "$l" && { r="saiu com erro"; break; }
+    [ $i = 8 ] && xcrun simctl io "$d" screenshot "fotos/jogo-$n-inicio.png" 2>/dev/null
   done
-  guarda "jogo-$1"; vivo || r=FECHOU
+  guarda "jogo-$n"; vivo || r=FECHOU
   cp "$dados"/Documents/instances/default/hs_err* "$dados"/Documents/instances/default/crash-reports/* fotos/ 2>/dev/null
-  echo "jogo $1: $r"; [ $r = abriu ] || { falhas="$falhas jogo-$1"; tail -60 "fotos/jogo-$1-log.txt" | cut -c1-300; }
+  echo "jogo $1: $r"; [ $r = abriu ] || { falhas="$falhas jogo-$n"; tail -60 "fotos/jogo-$n-log.txt" | cut -c1-300; }
   xcrun simctl terminate "$d" "$id"
 }
 liga iPhone; abre iphone-pt pt-BR; abre iphone-en en-US

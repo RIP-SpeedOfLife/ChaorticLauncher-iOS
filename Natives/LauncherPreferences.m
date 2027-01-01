@@ -105,6 +105,7 @@ NSString* getSelectedJavaHome(NSString* defaultJRETag, int minVersion) {
     if (minVersion > selectedVer.intValue) {
         NSArray *sortedVersions = [pref.allKeys valueForKeyPath:@"self.integerValue"];
         sortedVersions = [sortedVersions sortedArrayUsingSelector:@selector(compare:)];
+        selectedVer = nil; // sem isto, um Java velho demais era usado em silencio
         for (NSNumber *version in sortedVersions) {
             if (version.intValue >= minVersion) {
                 selectedVer = version.stringValue;

@@ -1,27 +1,47 @@
 #!/bin/bash
-# Abre o app no Simulador da Apple e guarda fotos e registros em fotos/
-mkdir -p fotos
-app=artifacts/Payload/AngelAuraAmethyst.app
+# Abre o app no Simulador da Apple, passa pelas telas e tenta rodar o jogo. Fotos e registros em fotos/
+# uso: testa.sh <App.app> <versões do Minecraft...>
+mkdir -p fotos; app=$1; shift
 id=io.github.ripspeedoflife.chaortic
 codesign -f --deep -s - "$app" 2>&1 | tail -2
-file "$app/AngelAuraAmethyst"; vtool -show-build "$app/AngelAuraAmethyst" | head
-xcrun simctl list devices available | tee fotos/aparelhos.txt | head -30
-ok=1
-testa() { # nome-do-aparelho etiqueta lingua
-  local d; d=$(xcrun simctl list devices available | grep -m1 -F "$1 (" | grep -oE '[0-9A-F-]{36}')
-  [ -n "$d" ] || { echo "sem $1"; return; }
-  xcrun simctl boot "$d"; xcrun simctl bootstatus "$d" -b >/dev/null
-  xcrun simctl install "$d" "$app" || { ok=0; return; }
-  xcrun simctl launch "$d" "$id" -AppleLanguages "($3)" -AppleLocale "$3" || ok=0
-  sleep 25
-  xcrun simctl io "$d" screenshot "fotos/$2.png"
-  local dados; dados=$(xcrun simctl get_app_container "$d" "$id" data)
-  cp "$dados/Documents/latestlog.txt" "fotos/$2-log.txt"; tail -40 "fotos/$2-log.txt"
-  xcrun simctl spawn "$d" launchctl list | grep -q "$id" && echo "$2: aberto" || { echo "$2: FECHOU"; ok=0; }
-  cp ~/Library/Logs/DiagnosticReports/AngelAura* fotos/ 2>/dev/null
-  xcrun simctl shutdown "$d"
+vtool -show-build "$app/AngelAuraAmethyst" | head -8
+xcrun simctl list devices available > fotos/aparelhos.txt; grep -E "^--|iPhone|iPad" fotos/aparelhos.txt | head -30
+falhas=""
+vivo() { xcrun simctl spawn "$d" launchctl list | grep "$id" | grep -qE "^[0-9]"; }
+liga() { # iPhone|iPad
+  d=$(grep -E "^ +$1" fotos/aparelhos.txt | tail -1 | grep -oE '[0-9A-F-]{36}'); grep "$d" fotos/aparelhos.txt
+  xcrun simctl boot "$d"; xcrun simctl bootstatus "$d" -b | tail -1
+  xcrun simctl install "$d" "$app" || falhas="$falhas instalar-$1"
 }
-primeiro() { xcrun simctl list devices available | grep -E "^ +$1" | head -1 | sed -E 's/^ +(.*) \([0-9A-F-]{36}\).*/\1/'; }
-testa "$(primeiro iPhone)" iphone-pt pt-BR
-testa "$(primeiro iPad)" ipad-es es
-[ $ok = 1 ]
+guarda() { # etiqueta
+  xcrun simctl io "$d" screenshot "fotos/$1.png" 2>/dev/null
+  dados=$(xcrun simctl get_app_container "$d" "$id" data)
+  cp "$dados/Documents/latestlog.txt" "fotos/$1-log.txt"
+}
+abre() { # etiqueta lingua
+  xcrun simctl launch "$d" "$id" -AppleLanguages "($2)" -AppleLocale "$2"
+  sleep 20; guarda "$1"
+  if vivo; then echo "$1: aberto"; else echo "$1: FECHOU"; falhas="$falhas $1"; tail -30 "fotos/$1-log.txt"; fi
+  xcrun simctl terminate "$d" "$id"
+}
+joga() { # versão
+  python3 "$(dirname "$0")/prepara_jogo.py" "$dados/Documents" "$1" || { falhas="$falhas baixar-$1"; return; }
+  SIMCTL_CHILD_CHAORTIC_JOGAR=1 xcrun simctl launch "$d" "$id"
+  local r=demorou
+  for i in $(seq 60); do
+    sleep 4; l="$dados/Documents/latestlog.txt"
+    if grep -qE "Sound engine started|Starting up SoundSystem" "$l"; then r=abriu; sleep 15; break; fi
+    vivo || { r=FECHOU; break; }
+    [ $i = 8 ] && xcrun simctl io "$d" screenshot "fotos/jogo-$1-inicio.png" 2>/dev/null
+  done
+  guarda "jogo-$1"; vivo || r=FECHOU
+  cp "$dados"/Documents/instances/default/hs_err* "$dados"/Documents/instances/default/crash-reports/* fotos/ 2>/dev/null
+  echo "jogo $1: $r"; [ $r = abriu ] || { falhas="$falhas jogo-$1"; tail -60 "fotos/jogo-$1-log.txt" | cut -c1-300; }
+  xcrun simctl terminate "$d" "$id"
+}
+liga iPhone; abre iphone-pt pt-BR; abre iphone-en en-US
+for v in "$@"; do joga "$v"; done
+xcrun simctl shutdown "$d"
+liga iPad; abre ipad-es es
+cp ~/Library/Logs/DiagnosticReports/AngelAura* fotos/ 2>/dev/null
+echo "FALHAS:${falhas:- nenhuma}"; [ -z "$falhas" ]

@@ -230,6 +230,7 @@ void init_bypassDyldLibValidation() {
     static BOOL bypassed;
     if (bypassed) return;
     bypassed = YES;
+    if (getenv("SIMULATOR_DEVICE_NAME")) return; // o simulador nao tem essa trava
 
     NSDebugLog(@"[DyldLVBypass] init");
     

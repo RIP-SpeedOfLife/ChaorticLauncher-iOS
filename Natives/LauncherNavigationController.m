@@ -195,6 +195,10 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         NSDebugLog(@"[VersionList] Got %d versions", remoteVersionList.count);
         setPrefObject(@"internal.latest_version", responseObject[@"latest"]);
         [(id)(self.buttonInstall ?: self.buttonInstallItem) setEnabled:YES];
+        // So para o teste automatico no simulador (ferramentas/simulador): toca em Jogar sozinho
+        if (getenv("SIMULATOR_DEVICE_NAME") && getenv("CHAORTIC_JOGAR")) {
+            [self performInstallOrShowDetails:(id)(self.buttonInstall ?: self.buttonInstallItem)];
+        }
     } failure:^(NSURLSessionTask *operation, NSError *error) {
         NSDebugLog(@"[VersionList] Warning: Unable to fetch version list: %@", error.localizedDescription);
         [(id)(self.buttonInstall ?: self.buttonInstallItem) setEnabled:YES];

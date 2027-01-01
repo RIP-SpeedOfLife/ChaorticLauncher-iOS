@@ -10,7 +10,7 @@ on:
         description: "So testar: numero da execucao que ja tem o app pronto"
 
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ github.event_name == 'push' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 permissions:

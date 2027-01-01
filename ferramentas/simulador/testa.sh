@@ -66,5 +66,5 @@ liga iPhone; abre iphone-pt pt-BR; abre iphone-en en-US
 for v in "$@"; do joga "$v"; done
 xcrun simctl shutdown "$d"
 [ "$TELAS" = false ] || { liga iPad; abre ipad-es es; abre ipad-es-aba1 es 1; abre ipad-es-aba4 es 4; }
-cp ~/Library/Logs/DiagnosticReports/AngelAura* fotos/ 2>/dev/null
+cp ~/Library/Logs/DiagnosticReports/*{AngelAura,Metal}* /Library/Logs/DiagnosticReports/*Metal* fotos/ 2>/dev/null
 echo "FALHAS:${falhas:- nenhuma}"; [ -z "$falhas" ]

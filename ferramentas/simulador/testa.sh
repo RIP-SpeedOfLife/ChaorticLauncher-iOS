@@ -38,13 +38,13 @@ joga() { # versão[:motor gráfico]
   done
   guarda "jogo-$n"; vivo || r=FECHOU
   cp "$dados"/Documents/instances/default/hs_err* "$dados"/Documents/instances/default/crash-reports/* fotos/ 2>/dev/null
-  echo "jogo $1: $r"; [ $r = abriu ] || { falhas="$falhas jogo-$n"; tail -60 "fotos/jogo-$n-log.txt" | cut -c1-300; }
+  echo "jogo $1: $r" | tee -a fotos/resultado.txt "${GITHUB_STEP_SUMMARY:-/dev/null}"; [ $r = abriu ] || { falhas="$falhas jogo-$n"; tail -60 "fotos/jogo-$n-log.txt" | cut -c1-300; }
   xcrun simctl terminate "$d" "$id"
 }
 liga iPhone; abre iphone-pt pt-BR; abre iphone-en en-US
-for a in 1 2 3 4; do abre "iphone-pt-aba$a" pt-BR $a; done
+[ "$TELAS" = false ] || for a in 1 2 3 4; do abre "iphone-pt-aba$a" pt-BR $a; done
 for v in "$@"; do joga "$v"; done
 xcrun simctl shutdown "$d"
-liga iPad; abre ipad-es es; abre ipad-es-aba1 es 1; abre ipad-es-aba4 es 4
+[ "$TELAS" = false ] || { liga iPad; abre ipad-es es; abre ipad-es-aba1 es 1; abre ipad-es-aba4 es 4; }
 cp ~/Library/Logs/DiagnosticReports/AngelAura* fotos/ 2>/dev/null
 echo "FALHAS:${falhas:- nenhuma}"; [ -z "$falhas" ]

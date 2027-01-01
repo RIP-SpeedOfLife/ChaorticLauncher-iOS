@@ -69,6 +69,7 @@ pref["debug"]["debug_skip_wait_jit"] = True
 pref["general"]["check_sha"] = False
 pref["general"]["debug_logging"] = True
 pref["video"]["renderer"] = motor or "auto"
+pref["control"]["hardware_hide"] = pref["control"]["recording_hide"] = False  # os botoes tem de sair nas fotos
 for k in pref["warnings"]: pref["warnings"][k] = False
 plistlib.dump(pref, open(arq, "wb"))
 print(versao, "Java", v.get("javaVersion", {}).get("majorVersion"), len(fila), "arquivos")

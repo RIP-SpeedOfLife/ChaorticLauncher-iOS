@@ -1,89 +1,42 @@
-# Angel Aura Amethyst (iOS)
-[![Development build](https://github.com/AngelAuraMC/Amethyst-iOS/actions/workflows/development.yml/badge.svg?branch=main)](https://github.com/AngelAuraMC/Amethyst-iOS/actions/workflows/development.yml)
-[![Crowdin](https://badges.crowdin.net/angelauramc/localized.svg)](https://crowdin.com/project/angelauramc)
-[![Discord](https://img.shields.io/discord/724163890803638273.svg?label=&logo=discord&logoColor=ffffff&color=7389D8&labelColor=6A7EC2)](https://discord.gg/5ptqkyZxEy)
+# Chaortic Launcher (iOS)
 
+Minecraft: Java Edition launcher for iPhone and iPad, part of [Chaortic Launcher](https://github.com/RIP-SpeedOfLife/ChaorticLauncher) (Windows, Linux, macOS, Android).
 
+It is a fork of [Angel Aura Amethyst for iOS](https://github.com/AngelAuraMC/Amethyst-iOS), which continues PojavLauncher and Boardwalk. Almost all of the hard work here is theirs. Please report problems with this app in [our issues](https://github.com/RIP-SpeedOfLife/ChaorticLauncher-iOS/issues), not to them.
 
-## Introduction
-Amethyst is a Minecraft: Java Edition launcher for Android, iOS, and iPadOS, based off of zhuowei's [Boardwalk](https://github.com/zhuowei/Boardwalk) project.
-* Supports most versions of Minecraft: Java Edition, from the very first beta to the newest snapshots.
-* Supports Forge, Fabric, OptiFine, and Quilt for you to customize the experience with supported mods.
-* Includes customizable on-screen controls, keyboard and mouse support, and game controller support.
-* Optimized for jailbroken and TrollStore devices to enable better capabilities.
-* Microsoft account and demo mode support for logging into Minecraft.
-* ...and much more!
+**Beta: nobody on our team owns an iPhone.** We build it on GitHub's Macs and depend on testers to know how it behaves on real devices.
 
-This repository contains the code for our iOS and iPadOS port of Amethyst. Looking for [Android?](https://github.com/AngelAuraMC/Amethyst-Android)
+## What changed from Amethyst
+- Chaortic name, icon, colors and its own app id, so both apps can be installed side by side
+- Brazilian Portuguese and Spanish translations completed
+- News page kept inside the app
+- Built by GitHub Actions, including a test in Apple's Simulator
 
-## Getting started with Amethyst
-The [Amethyst wiki](https://wiki.angelauramc.dev/wiki/getting_started/INSTALL.html#ios) has extensive documentation on how to install, set up, and play! For those who wish to install quickly, here's the basics:
+## Instalar / Install
+You need iOS 14 or later and an iPhone 6s / iPad (5th generation) or newer.
 
-### Requirements
-At the minimum, you'll need one of the following devices on **iOS 14.0** and later:
-- iPhone 6s and later
-- iPad (5th generation) and later
-- iPad Air (2nd generation) and later
-- iPad mini (4th generation) and later
-- iPad Pro (all models)
-- iPod touch (7th generation)
+1. Install [AltStore](https://altstore.io) or [SideStore](https://sidestore.io). On iOS 14.0 to 16.6.1, 16.7 RC and 17.0, [TrollStore](https://github.com/opa334/TrollStore) is better: it never expires and turns JIT on by itself.
+2. Open the `.ipa` with that app. With a free Apple ID it must be refreshed every 7 days.
+3. Turn on **JIT** before playing. Java needs it, and Apple only allows it through tools such as StikDebug or SideStore. See the [Amethyst guide](https://wiki.angelauramc.dev/wiki/faq/ios/JIT.html#what-are-the-methods-to-enable-jit).
 
-However, we recommend one of the following devices on **iOS 14.0** and later:
-- iPhone XS and later, excluding iPhone XR and iPhone SE (2nd generation)
-- iPad (10th generation) and later
-- iPad Air (4th generation) and later
-- iPad mini (6th generation) and later
-- iPad Pro (all models, except for 9.7-inch)
+iOS 26 and later is the most fragile case: some devices need StikDebug to stay connected while you play, and some versions may not open.
 
-Recommended devices provide a smoother and more enjoyable gameplay experience compared to other supported devices.
-- iOS 17.x and iOS 18.x is supported. However, a computer is required. For more information, please check out [the official wiki](https://wiki.angelauramc.dev/wiki/faq/ios/JIT.html#what-are-the-methods-to-enable-jit)
+## Build
+On a Mac with Xcode, JDK 8, `cmake`, `ldid` and GNU make: `gmake package PLATFORM=2`. See [.github/workflows/ios.yml](.github/workflows/ios.yml).
 
-### Setting up to sideload
-Amethyst can be sideloaded in many ways. Our recommended solution is to install [TrollStore](https://github.com/opa334/TrollStore) if your iOS version supports it. Installing with TrollStore allows you to permanently sign the application, automatically enable JIT, and increase memory limits.
+## License
+[GPLv3](LICENSE), the same as Amethyst. Not affiliated with Mojang, Microsoft or Apple. Minecraft is a trademark of Mojang AB.
 
-If you cannot, [AltStore](https://altstore.io) and [SideStore](https://sidestore.io) are your next best options.
-- Signing services that do not use your UDID (and use distribution certificates) are not supported, as Amethyst requires capabilities they do not allow. However, if you do managed to gain access to a Development certificate, due to it having the necessary entitlement (being com.apple.security.get-task-allow) to attach a debugger to the running process (enabling JIT), you may use a Development certificate.
-  
-- Only install sideloading software and Amethyst from trusted sources. We are not responsible for any harm caused by using unofficial software.
-- Jailbreaks also benefit from permenant signing, autoJIT, and increased memory limits. However, we do not recommend them on devices intended for regular use.
-
-### Installing Amethyst
-#### Release build (TrollStore)
-1. Download an IPA of Amethyst in [Releases](https://github.com/AngelAuraMC/Amethyst-iOS/releases).
-2. Open the package in TrollStore using the share menu.
-
-#### Release build (AltStore/SideStore trusted source)
-These builds will be available soon, stay tuned.
-
-#### Nightly builds
-*These builds can contain game-breaking bugs. Use with caution.*
-1. Download an IPA build of Amethyst in the [Actions tab](https://github.com/AngelAuraMC/Amethyst-iOS/actions).
-2. Open the downloaded IPA in your sideloading app to install.
-
-#### Nightly builds (AltStore/SideStore trusted sources)
-These builds will be available soon, stay tuned.
-
-### Enabling JIT
-Amethyst makes use of **just-in-time compilation**, or JIT, to provide usable speeds for the end user. JIT is not supported on iOS without the application being debugged, so workarounds are required to enable it. You can use this chart to determine the best solution for you and your setup.
-| Application         | AltStore | SideStore | StikDebug | TrollStore | Jitterbug          | Jailbroken |
-|---------------------|----------|-----------|-----------|------------|--------------------|------------|
-| Requires ext-device | Yes      | Yes (#)   | Yes (#)   | No         | If VPN unavailable | No         |
-| Requires Wi-Fi      | Yes      | Yes (#)   | Yes (#)   | No         | Yes                | No         |
-| Auto enabled        | Yes (*)  | No        | Yes       | Yes        | No                 | Yes        |
-
-(*) AltServer running on the local network is required.
-(#) Only the first time.
-
-## Contributors
+## Amethyst contributors
 Amethyst is amazing, and surprisingly stable, and it wouldn't be this way without the commmunity that helped and contribute to the project! Some notable names:
 
-@crystall1nedev - Project manager, iOS port developer  
-@khanhduytran0 - iOS port developer  
-@artdeell  
-@Mathius-Boulay  
-@zhuowei  
-@jkcoxson   
-@Diatrus 
+crystall1nedev - Project manager, iOS port developer  
+khanhduytran0 - iOS port developer  
+artdeell  
+Mathius-Boulay  
+zhuowei  
+jkcoxson   
+Diatrus 
 
 ## Third party components and their licenses
 - [Caciocavallo](https://github.com/PojavLauncherTeam/caciocavallo): [GNU GPLv2 License](https://github.com/PojavLauncherTeam/caciocavallo/blob/master/LICENSE).

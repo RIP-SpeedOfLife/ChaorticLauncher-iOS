@@ -21,6 +21,7 @@ testa() { # nome-do-aparelho etiqueta lingua
   cp ~/Library/Logs/DiagnosticReports/AngelAura* fotos/ 2>/dev/null
   xcrun simctl shutdown "$d"
 }
-testa "iPhone 16" iphone-pt pt-BR
-testa "iPad (A16)" ipad-es es
+primeiro() { xcrun simctl list devices available | grep -E "^ +$1" | head -1 | sed -E 's/^ +(.*) \([0-9A-F-]{36}\).*/\1/'; }
+testa "$(primeiro iPhone)" iphone-pt pt-BR
+testa "$(primeiro iPad)" ipad-es es
 [ $ok = 1 ]

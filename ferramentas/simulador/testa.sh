@@ -18,8 +18,8 @@ guarda() { # etiqueta
   dados=$(xcrun simctl get_app_container "$d" "$id" data)
   cp "$dados/Documents/latestlog.txt" "fotos/$1-log.txt"
 }
-abre() { # etiqueta lingua
-  xcrun simctl launch "$d" "$id" -AppleLanguages "($2)" -AppleLocale "$2"
+abre() { # etiqueta lingua [aba]
+  SIMCTL_CHILD_CHAORTIC_ABA=${3:-0} xcrun simctl launch "$d" "$id" -AppleLanguages "($2)" -AppleLocale "$2"
   sleep 20; guarda "$1"
   if vivo; then echo "$1: aberto"; else echo "$1: FECHOU"; falhas="$falhas $1"; tail -30 "fotos/$1-log.txt"; fi
   xcrun simctl terminate "$d" "$id"
@@ -40,8 +40,9 @@ joga() { # versão
   xcrun simctl terminate "$d" "$id"
 }
 liga iPhone; abre iphone-pt pt-BR; abre iphone-en en-US
+for a in 1 2 3 4; do abre "iphone-pt-aba$a" pt-BR $a; done
 for v in "$@"; do joga "$v"; done
 xcrun simctl shutdown "$d"
-liga iPad; abre ipad-es es
+liga iPad; abre ipad-es es; abre ipad-es-aba1 es 1; abre ipad-es-aba4 es 4
 cp ~/Library/Logs/DiagnosticReports/AngelAura* fotos/ 2>/dev/null
 echo "FALHAS:${falhas:- nenhuma}"; [ -z "$falhas" ]

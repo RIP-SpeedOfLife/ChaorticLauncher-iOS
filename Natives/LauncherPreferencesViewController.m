@@ -101,12 +101,6 @@
                   localize(@"preference.title.appicon-default", nil)
               ]
             },
-            @{@"key": @"hidden_sidebar",
-              @"hasDetail": @YES,
-              @"icon": @"sidebar.leading",
-              @"type": self.typeSwitch,
-              @"enableCondition": whenNotInGame
-            },
             @{@"key": @"reset_warnings",
               @"icon": @"exclamationmark.triangle",
               @"type": self.typeButton,

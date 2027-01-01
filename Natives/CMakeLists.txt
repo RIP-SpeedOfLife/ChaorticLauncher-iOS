@@ -154,6 +154,8 @@ add_executable(AngelAuraAmethyst
   LauncherPrefManageJREViewController.m
   LauncherProfileEditorViewController.m
   LauncherProfilesViewController.m
+  ChaorticUI.m
+  ChaorticPages.m
   LauncherSplitViewController.m
   MinecraftOptionUtils.m
   MinecraftResourceDownloadTask.m

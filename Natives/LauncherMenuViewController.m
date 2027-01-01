@@ -155,7 +155,9 @@
             exit(-1);
         }];
         [alert addAction:okAction];
-        [self presentViewController:alert animated:YES completion:nil];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+            [self.splitViewController presentViewController:alert animated:YES completion:nil];
+        });
     }
 }
 
@@ -251,11 +253,13 @@
             setPrefObject(@"internal.selected_account", @"");
             [self updateAccountInfo];
         }
+        [NSNotificationCenter.defaultCenter postNotificationName:@"ChaorticAccountChanged" object:nil];
     };
     vc.whenItemSelected = ^void() {
         setPrefObject(@"internal.selected_account", BaseAuthenticator.current.authData[@"username"]);
         [self updateAccountInfo];
-        if (sender != self.accountButton) {
+        [NSNotificationCenter.defaultCenter postNotificationName:@"ChaorticAccountChanged" object:nil];
+        if (sender != self.accountButton && sender.tag != CHAORTIC_ACCOUNT_BUTTON) {
             // Called from the play button, so call back to continue
             [sender sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
         }
@@ -268,7 +272,7 @@
     popoverController.sourceRect = sender.bounds;
     popoverController.permittedArrowDirections = UIPopoverArrowDirectionAny;
     popoverController.delegate = vc;
-    [self presentViewController:vc animated:YES completion:nil];
+    [self.splitViewController presentViewController:vc animated:YES completion:nil];
 }
 
 - (void)updateAccountInfo {

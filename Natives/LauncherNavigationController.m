@@ -2,6 +2,7 @@
 #import "authenticator/BaseAuthenticator.h"
 #import "AFNetworking.h"
 #import "ALTServerConnection.h"
+#import "ChaorticUI.h"
 #import "CustomControlsViewController.h"
 #import "DownloadProgressViewController.h"
 #import "JavaGUIViewController.h"
@@ -10,8 +11,6 @@
 #import "LauncherPreferences.h"
 #import "MinecraftResourceDownloadTask.h"
 #import "MinecraftResourceUtils.h"
-#import "PickTextField.h"
-#import "PLPickerView.h"
 #import "PLProfiles.h"
 #import "UIKit+AFNetworking.h"
 #import "UIKit+hook.h"
@@ -21,21 +20,18 @@
 #import <objc/runtime.h>
 #include <sys/time.h>
 
-#define AUTORESIZE_MASKS UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin
-
 static void *ProgressObserverContext = &ProgressObserverContext;
 
-@interface LauncherNavigationController () <UIDocumentPickerDelegate, UIPickerViewDataSource, PLPickerViewDelegate, UIPopoverPresentationControllerDelegate> {
+@interface LauncherNavigationController () <UIDocumentPickerDelegate, UIPopoverPresentationControllerDelegate> {
 }
 
 @property(nonatomic) MinecraftResourceDownloadTask* task;
 @property(nonatomic) UINavigationController* progressVC;
-@property(nonatomic) NSArray* globalToolbarItems;
-@property(nonatomic) PLPickerView* versionPickerView;
-@property(nonatomic) PickTextField* versionTextField;
-@property(nonatomic) UIButton* buttonInstall;
-@property(nonatomic) UIBarButtonItem* buttonInstallItem;
-@property(nonatomic) int profileSelectedAt;
+@property(nonatomic) ChaorticTabs *tabs;
+@property(nonatomic) UIView *progressPanel;
+@property(nonatomic) UIButton *buttonInstall;
+@property(nonatomic) NSArray<UIViewController *> *pages;
+@property(nonatomic) BOOL interactionEnabled;
 
 @end
 
@@ -48,83 +44,29 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     if ([self respondsToSelector:@selector(setNeedsUpdateOfScreenEdgesDeferringSystemGestures)]) {
         [self setNeedsUpdateOfScreenEdgesDeferringSystemGestures];
     }
-    UIToolbar *targetToolbar = self.toolbar;
-    BOOL hasLiquidGlass = ChaorticLiquidGlass();
-    
-    if(hasLiquidGlass) {
-        self.versionTextField = [[PickTextField alloc] initWithFrame:CGRectMake(0, 0, MIN(self.view.frame.size.width,self.view.frame.size.height)*0.8 - 40, 36)];
-        self.progressViewMain = [[UIProgressView alloc] initWithFrame:CGRectMake(20, -5, self.versionTextField.frame.size.width-40, 0)];
-    } else {
-        self.versionTextField = [[PickTextField alloc] initWithFrame:CGRectMake(4, 4, self.toolbar.frame.size.width * 0.8 - 8, self.toolbar.frame.size.height - 8)];
-        self.progressViewMain = [[UIProgressView alloc] initWithFrame:CGRectMake(0, 0, targetToolbar.frame.size.width, 0)];
-    }
-    [self.versionTextField addTarget:self.versionTextField action:@selector(resignFirstResponder) forControlEvents:UIControlEventEditingDidEndOnExit];
-    self.versionTextField.autoresizingMask = AUTORESIZE_MASKS;
-    self.versionTextField.placeholder = @"Specify version...";
-    self.versionTextField.leftView = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)];
-    self.versionTextField.rightView = [[UIImageView alloc] initWithImage:[[UIImage imageNamed:@"SpinnerArrow"] _imageWithSize:CGSizeMake(30, 30)]];
-    self.versionTextField.rightView.frame = CGRectMake(0, 0, self.versionTextField.frame.size.height * 0.9, self.versionTextField.frame.size.height * 0.9);
-    self.versionTextField.leftViewMode = UITextFieldViewModeAlways;
-    self.versionTextField.rightViewMode = UITextFieldViewModeAlways;
-    self.versionTextField.textAlignment = NSTextAlignmentCenter;
+    self.view.backgroundColor = CH_BG;
+    self.tabs = [[ChaorticTabs alloc] initWithFrame:CGRectZero];
+    __weak LauncherNavigationController *weakTabs = self;
+    self.tabs.pick = ^(NSInteger i) { [weakTabs openTab:i]; };
+    [self.view addSubview:self.tabs];
 
-    self.versionPickerView = [[PLPickerView alloc] init];
-    self.versionPickerView.delegate = self;
-    self.versionPickerView.dataSource = self;
-
-    [self reloadProfileList];
-
-    self.versionTextField.inputView = self.versionPickerView;
-    [self.versionTextField setupDoneButtonWithTarget:self action:@selector(versionClosePicker)];
-
-    UIView *textFieldContainer = nil;
-    if(hasLiquidGlass) {
-        textFieldContainer = [[UIView alloc] initWithFrame:self.versionTextField.frame];
-        [textFieldContainer addSubview:self.progressViewMain];
-        self.buttonInstallItem = [[UIBarButtonItem alloc] initWithTitle:localize(@"Play", nil)
-                                                                  style:UIBarButtonItemStylePlain
-                                                                 target:self
-                                                                 action:@selector(performInstallOrShowDetails:)];
-        self.buttonInstallItem.enabled = NO;
-        dispatch_async(dispatch_get_main_queue(), ^{
-            self.buttonInstallItem.buttonGlassView.backgroundColor = [UIColor colorWithRed:200/255.0 green:20/255.0 blue:30/255.0 alpha:0.5];
-        });
-        [textFieldContainer addSubview:self.versionTextField];
-        UIBarButtonItem *textFieldItem = [[UIBarButtonItem alloc] initWithCustomView:textFieldContainer];
-        self.globalToolbarItems = @[
-            textFieldItem,
-            self.buttonInstallItem,
-        ];
-    } else {
-        self.buttonInstall = [UIButton buttonWithType:UIButtonTypeSystem];
-        setButtonPointerInteraction(self.buttonInstall);
-        [self.buttonInstall setTitle:localize(@"Play", nil) forState:UIControlStateNormal];
-        self.buttonInstall.autoresizingMask = AUTORESIZE_MASKS;
-        self.buttonInstall.backgroundColor = [UIColor colorWithRed:200/255.0 green:20/255.0 blue:30/255.0 alpha:1.0];
-        self.buttonInstall.layer.cornerRadius = 5;
-        self.buttonInstall.frame = CGRectMake(self.toolbar.frame.size.width * 0.8, 4, self.toolbar.frame.size.width * 0.2, self.toolbar.frame.size.height - 8);
-        self.buttonInstall.tintColor = UIColor.whiteColor;
-        self.buttonInstall.enabled = NO;
-        [self.buttonInstall addTarget:self action:@selector(performInstallOrShowDetails:) forControlEvents:UIControlEventPrimaryActionTriggered];
-        [targetToolbar addSubview:self.progressViewMain];
-        [targetToolbar addSubview:self.versionTextField];
-        [targetToolbar addSubview:self.buttonInstall];
-    }
-    
-    self.progressViewMain.autoresizingMask = AUTORESIZE_MASKS;
-    self.progressViewMain.hidden = YES;
-    self.progressText = [[UILabel alloc] initWithFrame:self.versionTextField.frame];
+    // Aparece por cima das abas enquanto baixa alguma coisa
+    self.progressPanel = [UIView new];
+    self.progressPanel.backgroundColor = CH_CARD;
+    self.progressPanel.hidden = YES;
+    self.progressText = chLabel(nil, 13, CH_CREAM, NO);
+    self.progressText.numberOfLines = 2;
     self.progressText.adjustsFontSizeToFitWidth = YES;
-    self.progressText.autoresizingMask = AUTORESIZE_MASKS;
-    self.progressText.font = [self.progressText.font fontWithSize:16];
-    self.progressText.textAlignment = NSTextAlignmentCenter;
-    self.progressText.userInteractionEnabled = NO;
-    
-    if(hasLiquidGlass) {
-        [textFieldContainer addSubview:self.progressText];
-    } else {
-        [targetToolbar addSubview:self.progressText];
-    }
+    self.progressText.minimumScaleFactor = 0.7;
+    self.progressViewMain = [UIProgressView new];
+    self.progressViewMain.progressTintColor = CH_GOLD;
+    self.progressViewMain.trackTintColor = CH_CARD_H;
+    self.buttonInstall = chButton(localize(@"Details", nil), CH_CARD_H, CH_CREAM, nil);
+    [self.buttonInstall addTarget:self action:@selector(performInstallOrShowDetails:) forControlEvents:UIControlEventPrimaryActionTriggered];
+    for (UIView *v in @[self.progressText, self.progressViewMain, self.buttonInstall]) [self.progressPanel addSubview:v];
+    [self.view addSubview:self.progressPanel];
+    self.interactionEnabled = YES;
+    [self reloadProfileList];
 
     [self fetchRemoteVersionList];
     [NSNotificationCenter.defaultCenter addObserver:self
@@ -137,22 +79,41 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         [self setInteractionEnabled:NO forDownloading:NO];
         id callback = ^(id status, BOOL success) {
             status = [status description];
-            self.progressText.text = status;
-            if (status == nil) {
-                [self setInteractionEnabled:YES forDownloading:NO];
-            } else if (!success) {
-                showDialog(localize(@"Error", nil), status);
-            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                self.progressText.text = status;
+                if (status == nil || !success) {
+                    [self setInteractionEnabled:YES forDownloading:NO];
+                    [NSNotificationCenter.defaultCenter postNotificationName:@"ChaorticAccountChanged" object:nil];
+                }
+                if (status != nil && !success) showDialog(localize(@"Error", nil), status);
+            });
         };
         [BaseAuthenticator.current refreshTokenWithCallback:callback];
     }
 }
 
-- (void)setViewControllers:(NSArray<UIViewController *> *)viewControllers animated:(BOOL)animated {
-    [super setViewControllers:viewControllers animated:animated];
-    if (!viewControllers.firstObject.toolbarItems && self.globalToolbarItems) {
-        viewControllers.firstObject.toolbarItems = self.globalToolbarItems;
+- (void)openTab:(NSInteger)index {
+    if (!self.pages) self.pages = ChaorticTabPages();
+    if (index < 0 || index >= (NSInteger)self.pages.count) return;
+    self.tabs.selected = index;
+    [self setViewControllers:@[self.pages[index]] animated:NO];
+}
+
+- (void)playProfile:(NSString *)name from:(UIButton *)button {
+    if (self.task) {
+        [self performInstallOrShowDetails:button];      // já está baixando: mostra o que falta
+        return;
     }
+    if (!self.interactionEnabled) return;
+    PLProfiles.current.selectedProfileName = name;
+    [self launchMinecraft:button];
+}
+
+// So para o teste automatico no simulador (ferramentas/simulador): abre uma aba ou toca em Jogar sozinho
+- (void)simulatorTest {
+    if (!getenv("SIMULATOR_DEVICE_NAME")) return;
+    if (getenv("CHAORTIC_ABA")) [self openTab:atoi(getenv("CHAORTIC_ABA"))];
+    if (getenv("CHAORTIC_JOGAR")) [self launchMinecraft:self.buttonInstall];
 }
 
 - (BOOL)isVersionInstalled:(NSString *)versionId {
@@ -181,7 +142,6 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 }
 
 - (void)fetchRemoteVersionList {
-    [(id)(self.buttonInstall ?: self.buttonInstallItem) setEnabled:NO];
     remoteVersionList = @[
         @{@"id": @"latest-release", @"type": @"release"},
         @{@"id": @"latest-snapshot", @"type": @"snapshot"}
@@ -194,14 +154,11 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         [remoteVersionList addObjectsFromArray:responseObject[@"versions"]];
         NSDebugLog(@"[VersionList] Got %d versions", remoteVersionList.count);
         setPrefObject(@"internal.latest_version", responseObject[@"latest"]);
-        [(id)(self.buttonInstall ?: self.buttonInstallItem) setEnabled:YES];
-        // So para o teste automatico no simulador (ferramentas/simulador): toca em Jogar sozinho
-        if (getenv("SIMULATOR_DEVICE_NAME") && getenv("CHAORTIC_JOGAR")) {
-            [self performInstallOrShowDetails:(id)(self.buttonInstall ?: self.buttonInstallItem)];
-        }
+        [NSNotificationCenter.defaultCenter postNotificationName:@"ChaorticVersionsLoaded" object:nil];
+        [self simulatorTest];
     } failure:^(NSURLSessionTask *operation, NSError *error) {
-        NSDebugLog(@"[VersionList] Warning: Unable to fetch version list: %@", error.localizedDescription);
-        [(id)(self.buttonInstall ?: self.buttonInstallItem) setEnabled:YES];
+        NSLog(@"[VersionList] Warning: Unable to fetch version list: %@", error.localizedDescription);
+        [self simulatorTest];
     }];
 }
 
@@ -211,15 +168,8 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     [self fetchLocalVersionList];
     // Reload launcher_profiles.json
     [PLProfiles updateCurrent];
-    [self.versionPickerView reloadAllComponents];
-    // Reload selected profile info
-    self.profileSelectedAt = [PLProfiles.current.profiles.allKeys indexOfObject:PLProfiles.current.selectedProfileName];
-    if (self.profileSelectedAt == -1) {
-        // This instance has no profiles?
-        return;
-    }
-    [self.versionPickerView selectRow:self.profileSelectedAt inComponent:0 animated:NO];
-    [self pickerView:self.versionPickerView didSelectRow:self.profileSelectedAt inComponent:0];
+    if (!PLProfiles.current.selectedProfile) PLProfiles.current.selectedProfileName = PLProfiles.current.profiles.allKeys.firstObject;
+    [NSNotificationCenter.defaultCenter postNotificationName:@"ChaorticVersionsLoaded" object:nil];
 }
 
 #pragma mark - Options
@@ -263,30 +213,17 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 }
 
 - (void)setInteractionEnabled:(BOOL)enabled forDownloading:(BOOL)downloading {
-    self.versionTextField.alpha = enabled ? 1 : 0.2;
-    self.versionTextField.enabled = enabled;
-    self.progressViewMain.hidden = enabled;
+    self.interactionEnabled = enabled;
+    self.progressPanel.hidden = enabled;
     self.progressText.text = nil;
-    if (downloading) {
-        if(self.buttonInstall) {
-            [self.buttonInstall setTitle:localize(enabled ? @"Play" : @"Details", nil) forState:UIControlStateNormal];
-            self.buttonInstall.enabled = YES;
-        } else {
-            self.buttonInstallItem.title = localize(enabled ? @"Play" : @"Details", nil);
-            self.buttonInstallItem.enabled = YES;
-        }
-    } else {
-        self.buttonInstall.enabled = enabled;
-        self.buttonInstallItem.enabled = enabled;
-    }
+    self.progressViewMain.progress = 0;
+    self.buttonInstall.hidden = !downloading;
+    [self.view setNeedsLayout];
     UIApplication.sharedApplication.idleTimerDisabled = !enabled;
 }
 
 - (void)launchMinecraft:(UIButton *)sender {
-    if (!self.versionTextField.hasText) {
-        [self.versionTextField becomeFirstResponder];
-        return;
-    }
+    if (!PLProfiles.current.selectedProfile) return;
 
     if (BaseAuthenticator.current == nil) {
         // Present the account selector if none selected
@@ -298,7 +235,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 
     [self setInteractionEnabled:NO forDownloading:YES];
 
-    NSString *versionId = PLProfiles.current.profiles[self.versionTextField.text][@"lastVersionId"];
+    NSString *versionId = PLProfiles.current.selectedProfile[@"lastVersionId"];
     NSDictionary *object = [remoteVersionList filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"(id == %@)", versionId]].firstObject;
     if (!object) {
         object = @{
@@ -329,7 +266,6 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 }
 
 - (void)performInstallOrShowDetails:(id)sender {
-    BOOL usesBarButtonItem = [sender isKindOfClass:UIBarButtonItem.class];
     if (self.task) {
         if (!self.progressVC) {
             UIViewController *vc = [[DownloadProgressViewController alloc] initWithTask:self.task];
@@ -341,16 +277,10 @@ static void *ProgressObserverContext = &ProgressObserverContext;
             return;
         }
         
-        if (usesBarButtonItem) {
-            self.progressVC.popoverPresentationController.barButtonItem = sender;
-        } else {
-            self.progressVC.popoverPresentationController.sourceView = sender;
-        }
+        self.progressVC.popoverPresentationController.sourceView = sender;
+        self.progressVC.popoverPresentationController.sourceRect = [sender bounds];
         [self presentViewController:self.progressVC animated:YES completion:nil];
     } else {
-        if (usesBarButtonItem) {
-            sender = ((UIBarButtonItem *)sender).buttonGlassView;
-        }
         [self launchMinecraft:sender];
     }
 }
@@ -484,38 +414,6 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     return UIModalPresentationNone;
 }
 
-#pragma mark - UIPickerView stuff
-- (void)pickerView:(PLPickerView *)pickerView didSelectRow:(NSInteger)row inComponent:(NSInteger)component {
-    self.profileSelectedAt = row;
-    //((UIImageView *)self.versionTextField.leftView).image = [pickerView imageAtRow:row column:component];
-    ((UIImageView *)self.versionTextField.leftView).image = [pickerView imageAtRow:row column:component];
-    self.versionTextField.text = [self pickerView:pickerView titleForRow:row forComponent:component];
-    PLProfiles.current.selectedProfileName = self.versionTextField.text;
-}
-
-- (NSInteger)numberOfComponentsInPickerView:(UIPickerView *)pickerView {
-    return 1;
-}
-
-- (NSInteger)pickerView:(UIPickerView *)pickerView numberOfRowsInComponent:(NSInteger)component {
-    return PLProfiles.current.profiles.count;
-}
-
-- (NSString *)pickerView:(UIPickerView *)pickerView titleForRow:(NSInteger)row forComponent:(NSInteger)component {
-    return PLProfiles.current.profiles.allValues[row][@"name"];
-}
-
-- (void)pickerView:(UIPickerView *)pickerView enumerateImageView:(UIImageView *)imageView forRow:(NSInteger)row forComponent:(NSInteger)component {
-    UIImage *fallbackImage = [[UIImage imageNamed:@"DefaultProfile"] _imageWithSize:CGSizeMake(40, 40)];
-    NSString *urlString = PLProfiles.current.profiles.allValues[row][@"icon"];
-    [imageView setImageWithURL:[NSURL URLWithString:urlString] placeholderImage:fallbackImage];
-}
-
-- (void)versionClosePicker {
-    [self.versionTextField endEditing:YES];
-    [self pickerView:self.versionPickerView didSelectRow:[self.versionPickerView selectedRowInComponent:0] inComponent:0];
-}
-
 #pragma mark - View controller UI mode
 
 - (BOOL)prefersHomeIndicatorAutoHidden {
@@ -525,15 +423,20 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     [sidebarViewController updateAccountInfo];
-    if (self.globalToolbarItems) {
-        if (!self.viewControllers.firstObject.toolbarItems) {
-            self.viewControllers.firstObject.toolbarItems = self.globalToolbarItems;
-        }
-        // resize textFieldContainer to fit, need dispatch queue or it freezes for some reason...
-        dispatch_async(dispatch_get_main_queue(), ^{
-            self.versionTextField.superview.frame = CGRectMake(0, 0, MIN(self.view.frame.size.width,self.view.frame.size.height)*0.8 - 40, 36);
-        });
-    }
+    // as páginas rolam até em cima das abas
+    CGFloat panel = self.progressPanel.hidden ? 0 : 64, want = 64 + panel;
+    if (self.additionalSafeAreaInsets.bottom != want) self.additionalSafeAreaInsets = UIEdgeInsetsMake(0, 0, want, 0);
+    CGSize size = self.view.bounds.size;
+    UIEdgeInsets safe = self.view.window ? self.view.window.safeAreaInsets : UIEdgeInsetsZero;
+    CGFloat bottom = 64 + safe.bottom;
+    self.tabs.frame = CGRectMake(0, size.height - bottom, size.width, bottom);
+    self.progressPanel.frame = CGRectMake(0, size.height - bottom - panel, size.width, panel);
+    CGFloat left = MAX(16, safe.left), right = size.width - MAX(16, safe.right), button = self.buttonInstall.hidden ? 0 : 104;
+    self.progressViewMain.frame = CGRectMake(0, 0, size.width, 4);
+    self.progressText.frame = CGRectMake(left, 8, right - left - button, 48);
+    self.buttonInstall.frame = CGRectMake(right - 96, 8, 96, 48);
+    [self.view bringSubviewToFront:self.progressPanel];
+    [self.view bringSubviewToFront:self.tabs];
 }
 
 @end

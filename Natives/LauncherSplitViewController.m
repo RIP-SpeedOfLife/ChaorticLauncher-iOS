@@ -1,6 +1,6 @@
 #import "LauncherSplitViewController.h"
 #import "LauncherMenuViewController.h"
-#import "LauncherProfilesViewController.h"
+#import "ChaorticUI.h"
 #import "LauncherNavigationController.h"
 #import "LauncherPreferences.h"
 #import "utils.h"
@@ -15,7 +15,7 @@ extern NSMutableDictionary *prefDict;
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.view.backgroundColor = UIColor.systemBackgroundColor;
+    self.view.backgroundColor = CH_BG;
     if ([getPrefObject(@"control.control_safe_area") length] == 0) {
         setPrefObject(@"control.control_safe_area", NSStringFromUIEdgeInsets(getDefaultSafeArea()));
     }
@@ -23,43 +23,20 @@ extern NSMutableDictionary *prefDict;
     self.delegate = self;
 
     UINavigationController *masterVc = [[UINavigationController alloc] initWithRootViewController:[[LauncherMenuViewController alloc] init]];
-    LauncherNavigationController *detailVc = [[LauncherNavigationController alloc] initWithRootViewController:[[LauncherProfilesViewController alloc] init]];
-    detailVc.toolbarHidden = NO;
+    LauncherNavigationController *detailVc = [[LauncherNavigationController alloc] initWithNibName:nil bundle:nil];
 
+    // O menu do lado nunca aparece (as abas ficam embaixo), mas é ele que cuida da conta e do JIT
+    self.presentsWithGesture = NO;
+    self.preferredDisplayMode = UISplitViewControllerDisplayModeSecondaryOnly;
     self.viewControllers = @[masterVc, detailVc];
-    [self changeDisplayModeForSize:self.view.frame.size];
-    
-    self.maximumPrimaryColumnWidth = self.view.bounds.size.width * 0.95;
+    [detailVc openTab:0];
+    [masterVc.viewControllers[0] loadViewIfNeeded];
 }
 
 - (void)splitViewController:(UISplitViewController *)svc willChangeToDisplayMode:(UISplitViewControllerDisplayMode)displayMode {
-    if (self.preferredDisplayMode != displayMode && self.displayMode != UISplitViewControllerDisplayModeSecondaryOnly) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            self.preferredDisplayMode = UISplitViewControllerDisplayModeSecondaryOnly;
-        });
-    }
-}
-
-- (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator
-{
-    [super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
-    [self changeDisplayModeForSize:size];
-}
-
-- (void)changeDisplayModeForSize:(CGSize)size {
-    BOOL isPortrait = size.height > size.width;
-    if (self.preferredDisplayMode == 0 || self.displayMode != UISplitViewControllerDisplayModeSecondaryOnly) {
-        if(!getPrefBool(@"general.hidden_sidebar")) {
-            self.preferredDisplayMode = isPortrait ?
-                UISplitViewControllerDisplayModeOneOverSecondary :
-                UISplitViewControllerDisplayModeOneBesideSecondary;
-        } else {
-            self.preferredDisplayMode = UISplitViewControllerDisplayModeSecondaryOnly;
-        }
-    }
-    self.preferredSplitBehavior = isPortrait ?
-        UISplitViewControllerSplitBehaviorOverlay :
-        UISplitViewControllerSplitBehaviorTile;
+    if (displayMode != UISplitViewControllerDisplayModeSecondaryOnly) dispatch_async(dispatch_get_main_queue(), ^{
+        self.preferredDisplayMode = UISplitViewControllerDisplayModeSecondaryOnly;
+    });
 }
 
 - (void)dismissViewController {

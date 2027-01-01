@@ -209,6 +209,7 @@ BOOL DeviceCanCreateRXMap(void) {
 }
 
 BOOL DeviceHasTXMReal(void) {
+    if (getenv("SIMULATOR_DEVICE_NAME")) return NO; // o simulador nao tem TXM
     DIR *d = opendir("/private/preboot");
     if(!d) {
         // /private/preboot is not accessible in 27.0 and 26.6?, fallback to speculation

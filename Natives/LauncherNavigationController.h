@@ -9,6 +9,10 @@ NSMutableArray<NSDictionary *> *localVersionList, *remoteVersionList;
 
 - (void)enterModInstallerWithPath:(NSString *)path hitEnterAfterWindowShown:(BOOL)hitEnter;
 - (void)fetchLocalVersionList;
+- (void)fetchRemoteVersionList;
+- (void)reloadProfileList;
+- (void)openTab:(NSInteger)index;
+- (void)playProfile:(NSString *)name from:(UIButton *)button;
 - (void)setInteractionEnabled:(BOOL)enable forDownloading:(BOOL)downloading;
 
 @end

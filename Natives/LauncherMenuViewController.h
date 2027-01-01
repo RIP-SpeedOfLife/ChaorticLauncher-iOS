@@ -3,6 +3,9 @@
 #define sidebarNavController ((UINavigationController *)self.splitViewController.viewControllers[0])
 #define sidebarViewController ((LauncherMenuViewController *)sidebarNavController.viewControllers[0])
 
+// o botão de conta da aba Jogar: escolher a conta não abre o jogo
+#define CHAORTIC_ACCOUNT_BUTTON 712
+
 @interface LauncherMenuCustomItem : NSObject
 @property(nonatomic) NSString *title, *imageName;
 @property(nonatomic, copy) void (^action)(void);

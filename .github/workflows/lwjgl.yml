@@ -1,0 +1,59 @@
+name: LWJGL 3.4 (26.x)
+
+# As bibliotecas da LWJGL 3.4.1 e o SPIRV-Cross para iOS, da fonte oficial, para Natives/resources/Frameworks/lwjgl34
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  natives:
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: AngelAuraMC/lwjgl3
+          ref: 702c2102a2876cdf67d1d57f6819fa2d458217d9
+          path: lwjgl3
+      - uses: actions/checkout@v4
+        with:
+          repository: KhronosGroup/SPIRV-Cross
+          ref: vulkan-sdk-1.4.321.0
+          path: spirv
+      - name: SPIRV-Cross
+        run: |
+          cmake -S spirv -B sc -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
+            -DCMAKE_BUILD_TYPE=Release -DSPIRV_CROSS_SHARED=ON -DSPIRV_CROSS_STATIC=ON -DSPIRV_CROSS_CLI=OFF -DSPIRV_CROSS_ENABLE_TESTS=OFF \
+            -DCMAKE_MACOSX_BUNDLE=OFF
+          cmake --build sc -j"$(sysctl -n hw.ncpu)" --target spirv-cross-c-shared
+          mkdir -p out
+          cp -L sc/libspirv-cross-c-shared.dylib out/libspirv-cross.dylib
+          install_name_tool -id @rpath/libspirv-cross.dylib out/libspirv-cross.dylib
+          strip -x out/libspirv-cross.dylib
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: |
+            8
+            25
+      - name: LWJGL
+        working-directory: lwjgl3
+        run: |
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          brew install autoconf automake libtool wget ant || true
+          export JAVA8_HOME="$JAVA_HOME_8_X64"
+          bash ci_build_ios.bash
+      - name: Lista
+        if: always()
+        run: |
+          cp lwjgl3/bin/out/*.dylib out/ || true
+          for f in out/*.dylib; do echo "== $f"; lipo -archs "$f"; vtool -show-build "$f" | grep -E "platform|minos"; otool -L "$f" | tail -n +2; done
+          ls -R lwjgl3/bin/RELEASE | head -80
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lwjgl34
+          path: |
+            out
+            lwjgl3/bin/RELEASE/**/*.jar

@@ -2,13 +2,13 @@
 #import "SurfaceViewController.h"
 #include <dlfcn.h>
 #include <objc/runtime.h>
-#include "ctxbridges/bridge_tbl.h"
+#include "ctxbridges/gl_bridge.h"
 #include "janela/janela.h"
 #include "utils.h"
 
 int pojavInit(BOOL useStackQueue);
-void *pojavCreateContext(basic_render_window_t *share);
-void pojavMakeCurrent(basic_render_window_t *window);
+void *pojavCreateContext(void *share);
+void pojavMakeCurrent(void *window);
 void pojavSwapBuffers(void);
 void pojavSwapInterval(int interval);
 JNIEXPORT void JNICALL Java_org_lwjgl_glfw_CallbackBridge_nativeSetGrabbing(JNIEnv *env, jclass clazz, jboolean grabbing, jfloat xset, jfloat yset);
@@ -60,6 +60,6 @@ void startSdlWindow(void) {
         return;
     }
     addMacMenu();
-    sdlEvent = start(&(ChaosApp){(int)UIScreen.mainScreen.maximumFramesPerSecond, appInit, appSize, (void *(*)(void *))pojavCreateContext,
-        (void (*)(void *))pojavMakeCurrent, pojavSwapBuffers, pojavSwapInterval, appProc, appGrab, appCursor, appPaste, appCopy});
+    sdlEvent = start(&(ChaosApp){(int)UIScreen.mainScreen.maximumFramesPerSecond, appInit, appSize, pojavCreateContext,
+        pojavMakeCurrent, pojavSwapBuffers, pojavSwapInterval, appProc, appGrab, appCursor, appPaste, appCopy});
 }

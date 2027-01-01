@@ -2,7 +2,7 @@
 #import "SurfaceViewController.h"
 #include <dlfcn.h>
 #include <objc/runtime.h>
-#include "ctxbridges/gl_bridge.h"
+#include "ctxbridges/bridge_tbl.h"
 #include "janela/janela.h"
 #include "utils.h"
 

@@ -1,3 +1,4 @@
+#include <dlfcn.h>
 #import <UIKit/UIKit.h>
 
 #define realUIIdiom UIDevice.currentDevice.userInterfaceIdiom
@@ -20,7 +21,11 @@ extern NSNotificationName UIPresentationControllerPresentationTransitionWillBegi
 @end
 
 // private functions
-extern BOOL _UISolariumEnabled(void) __attribute__((weak_import));
+// So existe no iOS 26: procurada na hora, para compilar tambem com o SDK 18
+static inline BOOL ChaorticLiquidGlass(void) {
+    BOOL (*enabled)(void) = (BOOL (*)(void))dlsym(RTLD_DEFAULT, "_UISolariumEnabled");
+    return enabled && enabled();
+}
 
 @interface UIBarButtonItem(private)
 - (UIView *)view;

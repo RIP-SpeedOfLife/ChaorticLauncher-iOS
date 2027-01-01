@@ -8,6 +8,8 @@ on:
     inputs:
       run:
         description: "So testar: numero da execucao que ja tem o app pronto"
+      mac:
+        description: "Testar em outro tipo de Mac (ex.: macos-15)"
 
 concurrency:
   group: ios-${{ github.event_name == 'push' && github.ref || github.run_id }}
@@ -84,7 +86,7 @@ jobs:
           - {mac: macos-26, grupo: glfw, jogos: "26.1.2 26.2"}
           - {mac: macos-26, grupo: sdl, jogos: "26.3 latest"}
     name: simulador ${{ matrix.grupo }}
-    runs-on: ${{ matrix.mac }}
+    runs-on: ${{ inputs.mac || matrix.mac }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4

@@ -113,7 +113,27 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 - (void)simulatorTest {
     if (!getenv("SIMULATOR_DEVICE_NAME")) return;
     if (getenv("CHAORTIC_ABA")) [self openTab:atoi(getenv("CHAORTIC_ABA"))];
-    if (getenv("CHAORTIC_JOGAR")) [self launchMinecraft:self.buttonInstall];
+    if (!getenv("CHAORTIC_JOGAR")) return;
+    [self launchMinecraft:self.buttonInstall];
+    // O teste clica no jogo escrevendo em Documents/toque.txt: "dx f dy", nas medidas da interface do Minecraft
+    // (dx a partir do meio da tela; altura = f da tela + dy)
+    NSString *file = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"toque.txt"];
+    [NSTimer scheduledTimerWithTimeInterval:0.5 repeats:YES block:^(NSTimer *timer) {
+        NSString *text = [NSString stringWithContentsOfFile:file encoding:NSUTF8StringEncoding error:nil];
+        double dx, f, dy;
+        if (!text || sscanf(text.UTF8String, "%lf %lf %lf", &dx, &f, &dy) != 3) return;
+        [NSFileManager.defaultManager removeItemAtPath:file error:nil];
+        int scale = MAX(1, MIN(windowWidth / 320, windowHeight / 240));
+        double x = windowWidth / 2 + dx * scale, y = windowHeight * f + dy * scale;
+        NSLog(@"[Simulator] touch %.0f %.0f of %d %d", x, y, windowWidth, windowHeight);
+        CallbackBridge_nativeSendCursorPos(ACTION_DOWN, x, y);
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 3), dispatch_get_main_queue(), ^{
+            CallbackBridge_nativeSendMouseButton(0, 1, 0);
+        });
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2), dispatch_get_main_queue(), ^{
+            CallbackBridge_nativeSendMouseButton(0, 0, 0);
+        });
+    }];
 }
 
 - (BOOL)isVersionInstalled:(NSString *)versionId {

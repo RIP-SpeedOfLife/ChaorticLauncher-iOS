@@ -87,7 +87,9 @@ public class PojavLauncher {
             } else {
                 configPath = Tools.DIR_GAME_NEW + "/" + version.logging.client.file.id;
             }
-            System.setProperty("log4j.configurationFile", configPath);
+            // O app nao baixa os arquivos mais novos; sem eles o jogo usa o que vem dentro dele
+            if (new File(configPath).isFile()) System.setProperty("log4j.configurationFile", configPath);
+            System.setProperty("log4j2.formatMsgNoLookups", "true");
         }
 
         Tools.launchMinecraft(account, version);

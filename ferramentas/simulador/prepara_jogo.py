@@ -1,6 +1,6 @@
 """Prepara uma versão do Minecraft no app instalado no simulador (só para o teste automático).
 uso: prepara_jogo.py <Documents do app> <versão>[:motor gráfico]"""
-import hashlib, json, os, plistlib, re, subprocess, sys, time, urllib.request, zipfile
+import hashlib, json, os, plistlib, re, shutil, subprocess, sys, time, urllib.request, zipfile
 from concurrent.futures import ThreadPoolExecutor
 
 casa = sys.argv[1]
@@ -54,6 +54,8 @@ for _, jar, _ in fila:
     with zipfile.ZipFile(jar, "w", zipfile.ZIP_DEFLATED) as z:
         for n, d in partes.items(): z.writestr(n, d)
 
+# so existe no simulador do teste: cada versao comeca sem mundos
+shutil.rmtree(jogo + "/saves", ignore_errors=True)
 json.dump({"username": "Teste", "profileId": "00000000-0000-0000-0000-000000000000"}, open(casa + "/accounts/Teste.json", "w"))
 json.dump({"profiles": {"Teste": {"name": "Teste", "lastVersionId": versao}}, "selectedProfile": "Teste"},
           open(jogo + "/launcher_profiles.json", "w"))

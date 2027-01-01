@@ -24,6 +24,23 @@ abre() { # etiqueta lingua [aba]
   if vivo; then echo "$1: aberto"; else echo "$1: FECHOU"; falhas="$falhas $1"; tail -30 "fotos/$1-log.txt"; fi
   xcrun simctl terminate "$d" "$id"
 }
+toca() { echo "$1" > "$dados/Documents/t.tmp"; mv "$dados/Documents/t.tmp" "$dados/Documents/toque.txt"; sleep "${2:-4}"; }
+mundo() { # nome da foto: Um jogador, Criar mundo (na lista e na tela de criar) e espera entrar
+  sleep 10; toca "0 0.25 58"; toca "79 1 -42"
+  xcrun simctl io "$d" screenshot "fotos/jogo-$1-criar.png" 2>/dev/null
+  toca "-80 1 -18"
+  for i in $(seq 45); do
+    if grep -qE "logged in with entity id|joined the game" "$l"; then
+      sleep 25; xcrun simctl io "$d" screenshot "fotos/jogo-$1-mundo.png" 2>/dev/null
+      vivo && ! grep -qE "$erros" "$l" && { echo "entrou no mundo"; return; }
+      echo "FECHOU no mundo"; return
+    fi
+    vivo && ! grep -qE "$erros" "$l" || { echo "FECHOU criando o mundo"; return; }
+    sleep 4
+  done
+  echo "nao entrou no mundo"
+}
+erros="^exit\\(.*called|Game crashed!|^# A fatal error"
 joga() { # versão[:motor gráfico]
   local n=${1//:/-}
   python3 "$(dirname "$0")/prepara_jogo.py" "$dados/Documents" "$1" || { falhas="$falhas baixar-$n"; return; }
@@ -34,12 +51,13 @@ joga() { # versão[:motor gráfico]
     sleep 4; l="$dados/Documents/latestlog.txt"
     if grep -qE "Sound engine started|Starting up SoundSystem" "$l"; then r=abriu; sleep 15; break; fi
     vivo || { r=FECHOU; break; }
-    grep -qE "^exit\(.*called|Game crashed!|^# A fatal error" "$l" && { r="saiu com erro"; break; }
+    grep -qE "$erros" "$l" && { r="saiu com erro"; break; }
     [ $i = 8 ] && xcrun simctl io "$d" screenshot "fotos/jogo-$n-inicio.png" 2>/dev/null
   done
   guarda "jogo-$n"; vivo || r=FECHOU
+  [ "$r" = abriu ] && { m=$(mundo "$n"); r="abriu, $m"; cp "$l" "fotos/jogo-$n-log.txt"; }
   cp "$dados"/Documents/instances/default/hs_err* "$dados"/Documents/instances/default/crash-reports/* fotos/ 2>/dev/null
-  echo "jogo $1: $r" | tee -a fotos/resultado.txt "${GITHUB_STEP_SUMMARY:-/dev/null}"; [ $r = abriu ] || { falhas="$falhas jogo-$n"; tail -60 "fotos/jogo-$n-log.txt" | cut -c1-300; }
+  echo "jogo $1: $r" | tee -a fotos/resultado.txt "${GITHUB_STEP_SUMMARY:-/dev/null}"; [ "$r" = "abriu, entrou no mundo" ] || { falhas="$falhas jogo-$n"; tail -60 "fotos/jogo-$n-log.txt" | cut -c1-300; }
   xcrun simctl terminate "$d" "$id"
 }
 liga iPhone; abre iphone-pt pt-BR; abre iphone-en en-US

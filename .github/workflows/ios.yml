@@ -6,6 +6,10 @@ on:
     paths-ignore: ["**.md", ".github/ISSUE_TEMPLATE/**"]
   workflow_dispatch:
 
+concurrency:
+  group: ios
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -22,13 +26,7 @@ jobs:
           distribution: zulu
           java-version: 8
       - name: Tools
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: 1
-          HOMEBREW_NO_INSTALL_CLEANUP: 1
-        run: |
-          brew install ldid make || true
-          xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
+        run: bash ferramentas/prepara_mac.sh
       - name: Java runtimes
         uses: actions/cache@v4
         with:
@@ -61,10 +59,7 @@ jobs:
           distribution: zulu
           java-version: 8
       - name: Tools
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: 1
-          HOMEBREW_NO_INSTALL_CLEANUP: 1
-        run: brew install ldid make || true
+        run: bash ferramentas/prepara_mac.sh
       - name: Java runtimes
         uses: actions/cache@v4
         with:

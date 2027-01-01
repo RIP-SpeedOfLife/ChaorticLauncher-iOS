@@ -16,6 +16,11 @@ extern UIWindow *mainWindow;
     self.window = [[UIWindow alloc] initWithWindowScene:windowScene];
     self.window.frame = windowScene.coordinateSpace.bounds;
     mainWindow = self.window;
+    self.window.tintColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) {
+        return t.userInterfaceStyle == UIUserInterfaceStyleDark
+            ? [UIColor colorWithRed:245/255.0 green:190/255.0 blue:20/255.0 alpha:1]
+            : [UIColor colorWithRed:200/255.0 green:20/255.0 blue:30/255.0 alpha:1];
+    }];
     launchInitialViewController(self.window);
     [self.window makeKeyAndVisible];
 }

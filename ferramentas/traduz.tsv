@@ -1,0 +1,123 @@
+Details	Detalhes	Detalles
+Unstable	Instável	Inestable
+Always	Sempre	Siempre
+In game	No jogo	En el juego
+In menu	No menu	En el menú
+custom_controls.button_edit.forward_lock	Travar para a frente	Bloquear avance
+custom_controls.button_edit.visibility	Visibilidade	Visibilidad
+custom_controls.control_menu.add_joystick	Adicionar joystick	Añadir joystick
+java.error.missing_main_class	%@ não tem classe principal. Se for um mod, coloque na pasta “mods” da instância escolhida.	%@ no tiene clase principal. Si es un mod, ponlo en la carpeta “mods” de la instancia elegida.
+java.error.missing_runtime	%@ precisa do Java %d ou mais novo. Instale primeiro e escolha em Gerenciar Java.	%@ necesita Java %d o más nuevo. Instálalo primero y elígelo en Gestionar Java.
+launcher.mcl.error_download	Falha ao baixar %@: %@	Error al descargar %@: %@
+launcher.menu.execute_jar	Abrir arquivo .jar	Abrir archivo .jar
+launcher.wait_jit.message	O Chaortic precisa do JIT ligado para o Java rodar. Ligue pelo StikDebug ou pelo SideStore e volte aqui.	Chaortic necesita el JIT activado para que Java funcione. Actívalo con StikDebug o SideStore y vuelve aquí.
+launcher.wait_jit_trollstore.message	Se esta mensagem não sumir, ligue o URL Scheme no TrollStore.	Si este mensaje no desaparece, activa URL Scheme en TrollStore.
+login.jit.fail.title	Não deu para ligar o JIT neste aparelho.	No se pudo activar el JIT en este dispositivo.
+login.jit.fail.description	Nenhum método automático funcionou, então o JIT precisa ser ligado à mão. Os erros estão no latestlog.txt.	Ningún método automático funcionó, así que hay que activar el JIT a mano. Los errores están en latestlog.txt.
+login.jit.fail.description_unsupported	Este jeito de instalar não é compatível. Reinstale por um dos métodos indicados no site.	Esta forma de instalar no es compatible. Reinstala con uno de los métodos indicados en la web.
+login.option.demo	Conta demo	Cuenta demo
+login.warn.title.limited_ram	Este aparelho tem pouca memória.	Este dispositivo tiene poca memoria.
+login.warn.message.limited_ram	Deixe a memória automática ligada para evitar travamentos.	Deja la memoria automática activada para evitar fallos.
+login.warn.message.demomode	Esta conta Microsoft não tem o Minecraft Java comprado, então só a versão de teste (demo) está disponível, a partir da 1.3.1.	Esta cuenta de Microsoft no tiene Minecraft Java comprado, así que solo está disponible la versión de prueba (demo), desde la 1.3.1.
+login.warn.message.localmode	Dá para jogar as versões já instaladas, mas para baixar o Minecraft é preciso entrar com uma conta que tenha o jogo comprado.	Puedes jugar las versiones ya instaladas, pero para descargar Minecraft hay que entrar con una cuenta que tenga el juego comprado.
+login.msa.error.xsts.noxboxacc	Esta conta Microsoft ainda não tem um perfil do Xbox. Crie um e tente de novo.\nCódigo: 2148916233	Esta cuenta de Microsoft aún no tiene perfil de Xbox. Crea uno e inténtalo de nuevo.\nCódigo: 2148916233
+login.msa.error.xsts.noxbox	O Xbox Live não está disponível no seu país.\nCódigo: 2148916235	Xbox Live no está disponible en tu país.\nCódigo: 2148916235
+login.msa.error.xsts.underage	Sua conta precisa estar ligada à conta de um responsável antes de continuar.\nCódigo: 2148916238	Tu cuenta debe estar vinculada a la de un adulto antes de continuar.\nCódigo: 2148916238
+Profiles	Perfis	Perfiles
+preference.section.footer.video	No automático, o Chaortic escolhe o melhor renderizador para cada versão. Baixar a resolução alivia o aparelho.	En automático, Chaortic elige el mejor renderizador para cada versión. Bajar la resolución alivia el dispositivo.
+preference.title.confirm.delete_game_directory	A instância %@ será apagada para sempre.	La instancia %@ se borrará para siempre.
+preference.detail.check_sha	Confere cada arquivo baixado para evitar downloads quebrados.	Comprueba cada archivo descargado para evitar descargas dañadas.
+preference.detail.cosmetica	Liga as capas do Cosmetica. Saiba mais em https://cosmetica.cc. Precisa do OptiFine.	Activa las capas de Cosmetica. Más información en https://cosmetica.cc. Requiere OptiFine.
+preference.detail.debug_logging	Anota mais detalhes no latestlog.txt. Ajuda a achar erros, mas o jogo pode ficar mais lento.	Anota más detalles en latestlog.txt. Ayuda a encontrar errores, pero el juego puede ir más lento.
+preference.detail.appicon	Escolhe o ícone do Chaortic na tela de início.	Elige el icono de Chaortic en la pantalla de inicio.
+preference.title.hidden_sidebar	Esconder o menu lateral ao abrir	Ocultar el menú lateral al abrir
+preference.detail.hidden_sidebar	Esconde o menu lateral ao abrir e ao girar a tela.	Oculta el menú lateral al abrir y al girar la pantalla.
+preference.title.confirm.reset_settings	Isto apaga todas as suas configurações, como resolução, tamanho dos botões e opções do Java.	Esto borra todos tus ajustes, como resolución, tamaño de botones y opciones de Java.
+preference.title.erase_demo_data	Apagar dados do modo demo	Borrar datos del modo demo
+preference.title.confirm.erase_demo_data	Isto apaga todas as versões e dados das contas demo.	Esto borra todas las versiones y datos de las cuentas demo.
+preference.title.done.erase_demo_data	Os dados do modo demo foram apagados.	Los datos del modo demo se han borrado.
+preference.title.renderer.release.auto	Automático	Automático
+preference.title.max_framerate	FPS máximo	FPS máximo
+preference.detail.max_framerate	Limita o jogo a 60 FPS em telas ProMotion.	Limita el juego a 60 FPS en pantallas ProMotion.
+preference.title.performance_hud	Mostrar desempenho	Mostrar rendimiento
+preference.detail.performance_hud	Mostra o painel de desempenho, quando disponível.	Muestra el panel de rendimiento, cuando esté disponible.
+preference.title.fullscreen_airplay	AirPlay em tela cheia	AirPlay a pantalla completa
+preference.detail.fullscreen_airplay	Mostra só o jogo na outra tela, em vez de espelhar tudo.	Muestra solo el juego en la otra pantalla, en lugar de duplicar todo.
+preference.title.silence_other_audio	Pausar outros sons ao abrir o jogo	Pausar otros sonidos al abrir el juego
+preference.detail.silence_other_audio	Pausa o som de outros apps, como o Música, ao abrir o jogo.	Pausa el sonido de otras apps, como Música, al abrir el juego.
+preference.title.silence_with_switch	Silenciar com a chave de silêncio	Silenciar con el interruptor de silencio
+preference.detail.silence_with_switch	Desliga o som do jogo no modo silencioso. Fones e caixas de som não mudam.	Apaga el sonido del juego en modo silencio. Los auriculares y altavoces externos no cambian.
+preference.title.allow_microphone	Permitir microfone	Permitir micrófono
+preference.detail.allow_microphone	Ligue só se usar mod de voz. A chave de silêncio é ignorada e o som de outros apps pode piorar.	Actívalo solo si usas un mod de voz. Se ignora el interruptor de silencio y otras apps pueden sonar peor.
+preference.title.default_gamepad_ctrl	Configuração do controle	Configuración del mando
+preference.title.hardware_hide	Esconder botões com mouse ou controle	Ocultar botones con ratón o mando
+preference.detail.hardware_hide	Esconde os botões da tela quando um mouse ou controle é ligado.	Oculta los botones de la pantalla al conectar un ratón o mando.
+preference.title.recording_hide	Esconder botões da gravação	Ocultar botones en la grabación
+preference.detail.recording_hide	Os botões não aparecem em fotos e gravações de tela, mas você continua vendo.	Los botones no salen en capturas ni grabaciones, pero tú sigues viéndolos.
+preference.title.gesture_mouse	Gestos do mouse	Gestos del ratón
+preference.detail.gesture_mouse	Toque para colocar bloco, segure para quebrar, dois dedos para rolar.	Toca para colocar un bloque, mantén para romper, dos dedos para desplazar.
+preference.title.gesture_hotbar	Gestos da barra de itens	Gestos de la barra de objetos
+preference.detail.gesture_hotbar	Toque na barra para escolher, trocar de mão ou jogar itens.	Toca la barra para elegir, cambiar de mano o tirar objetos.
+preference.title.disable_haptics	Desligar vibração dos botões	Desactivar vibración de los botones
+preference.detail.press_duration	Tempo segurando para quebrar blocos e jogar itens.	Tiempo manteniendo para romper bloques y tirar objetos.
+preference.detail.button_scale	Aumente se os botões estiverem pequenos, comum no iPad.	Auméntalo si los botones son pequeños, habitual en iPad.
+preference.detail.virtmouse_enable	Começa com o mouse virtual ligado.	Empieza con el ratón virtual activado.
+preference.detail.slideable_hotbar	Deslize na barra de itens como a rodinha do mouse.	Desliza en la barra de objetos como la rueda del ratón.
+preference.detail.gyroscope_enable	Vire o aparelho para olhar em volta no jogo.	Gira el dispositivo para mirar alrededor en el juego.
+preference.title.gyroscope_invert_x_axis	Inverter esquerda e direita do giroscópio	Invertir izquierda y derecha del giroscopio
+preference.detail.gyroscope_invert_x_axis	Inverte o eixo X do giroscópio.	Invierte el eje X del giroscopio.
+preference.title.manage_runtime	Gerenciar Java	Gestionar Java
+preference.title.confirm.delete_runtime	%@ será apagado	Se borrará %@
+preference.manage_runtime.header.default	Versão do Java preferida	Versión de Java preferida
+preference.manage_runtime.default.1165	1.16.5 e mais antigas	1.16.5 y anteriores
+preference.manage_runtime.default.117	1.17 e mais novas	1.17 y posteriores
+preference.manage_runtime.footer.default	A 1.16.5 e mais antigas podem rodar com um Java mais novo, mas os mods podem não funcionar. Outros Javas vão na pasta “java_runtimes”.	La 1.16.5 y anteriores pueden funcionar con un Java más nuevo, pero los mods pueden fallar. Otros Java van en la carpeta “java_runtimes”.
+preference.manage_runtime.footer.java8	Padrão para o Minecraft 1.16.5 e mais antigos.	Predeterminado para Minecraft 1.16.5 y anteriores.
+preference.manage_runtime.footer.java17	Padrão para o Minecraft 1.17 e mais novos.	Predeterminado para Minecraft 1.17 y posteriores.
+preference.manage_runtime.header.invalid	Javas com problema	Java con problemas
+preference.detail.java_args	Opções passadas ao Java. Cuidado: uma opção errada pode impedir o jogo de abrir.	Opciones para Java. Cuidado: una opción incorrecta puede impedir que el juego abra.
+preference.title.env_variables	Variáveis de ambiente	Variables de entorno
+preference.detail.env_variables	Variáveis usadas ao abrir o Minecraft. Cuidado: um valor errado pode impedir o jogo de abrir.	Variables usadas al abrir Minecraft. Cuidado: un valor incorrecto puede impedir que el juego abra.
+preference.placeholder.env_variables	Escreva as variáveis...	Escribe las variables...
+preference.warn.auto_ram	Desligar isto pode deixar o jogo instável em aparelhos sem jailbreak.	Desactivar esto puede hacer el juego inestable en dispositivos sin jailbreak.
+preference.warn.allocated_memory	Por limites do iOS, este valor ou maiores podem deixar o jogo instável.	Por límites de iOS, este valor o mayores pueden hacer el juego inestable.
+preference.detail.custom_env	Ainda em construção. Por enquanto, crie e edite o custom_env.txt.	Aún en construcción. Por ahora, crea y edita custom_env.txt.
+preference.title.debug_always_attached_jit	Manter ligado ao StikDebug	Mantener conectado a StikDebug
+preference.detail.debug_always_attached_jit	Ligue se um mod precisar carregar .dylib durante o jogo. Não feche a janelinha do StikDebug enquanto joga.	Actívalo si un mod necesita cargar .dylib durante el juego. No cierres la ventanita de StikDebug mientras juegas.
+preference.detail.debug_skip_wait_jit	Isto não faz o jogo rodar sem JIT, só pula a conferência, que falha em alguns jailbreaks.	Esto no permite jugar sin JIT, solo omite la comprobación, que falla en algunos jailbreaks.
+preference.profile.title.name	Nome	Nombre
+preference.profile.title.loader_type	Tipo de loader	Tipo de loader
+preference.profile.title.loader_vendor	Loader	Loader
+preference.profile.title.loader_version	Versão do loader	Versión del loader
+preference.profile.title.version	Versão	Versión
+preference.profile.title.version_type	Tipo de versão	Tipo de versión
+preference.profile.title.default_touch_control	Botões da tela	Botones de la pantalla
+preference.profile.title.default_gamepad_control	Controle	Mando
+profile.error.name_exists	Já existe um perfil com esse nome. Use outro.	Ya existe un perfil con ese nombre. Usa otro.
+profile.section.instance	Configurações da instância	Ajustes de la instancia
+profile.section.profiles	Perfis desta instância	Perfiles de esta instancia
+profile.title.create	Criar perfil	Crear perfil
+profile.title.separate_preference	Configurações separadas	Ajustes separados
+profile.detail.separate_preference	As mudanças nas configurações valem só para esta instância.	Los cambios en los ajustes valen solo para esta instancia.
+profile.title.install_fabric_quilt	Instalar Fabric/Quilt	Instalar Fabric/Quilt
+controller_configurator.title.current	Arquivo de configuração do controle	Archivo de configuración del mando
+controller_configurator.xbox.title.dpad_up	Cima	Arriba
+controller_configurator.xbox.title.dpad_down	Baixo	Abajo
+controller_configurator.xbox.title.dpad_left	Esquerda	Izquierda
+controller_configurator.xbox.title.dpad_right	Direita	Derecha
+controller_configurator.playstation.title.dpad_up	Cima	Arriba
+controller_configurator.playstation.title.dpad_down	Baixo	Abajo
+controller_configurator.playstation.title.dpad_left	Esquerda	Izquierda
+controller_configurator.playstation.title.dpad_right	Direita	Derecha
+controller_configurator.section.config_files	Arquivo de configuração atual	Archivo de configuración actual
+controller_configurator.section.game_mappings	Botões no jogo	Botones en el juego
+controller_configurator.section.footer.game_mappings	Valem durante o jogo, com o mouse preso.	Valen durante el juego, con el ratón bloqueado.
+controller_configurator.section.menu_mappings	Botões nos menus	Botones en los menús
+controller_configurator.section.footer.menu_mappings	Valem nos menus, como a tela inicial e o menu de pausa.	Valen en los menús, como la pantalla de título y el menú de pausa.
+controller_configurator.section.controller_style	Tipo de controle	Tipo de mando
+controller_configurator.section.footer.controller_style	Muda os nomes dos botões mostrados aqui.	Cambia los nombres de los botones que se muestran aquí.
+login.option.add	Adicionar conta	Añadir cuenta
+login.warn.title.demomode	Sua conta é demo	Tu cuenta es demo
+preference.title.gyroscope_enable	Ligar giroscópio	Activar giroscopio
+preference.title.gyroscope_sensitivity	Sensibilidade do giroscópio	Sensibilidad del giroscopio
+preference.title.appicon-default	Chaortic	Chaortic

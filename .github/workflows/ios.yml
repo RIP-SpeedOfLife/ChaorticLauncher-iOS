@@ -43,3 +43,38 @@ jobs:
           name: ipa
           path: artifacts/*.ipa
           retention-days: 14
+
+  simulador:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Submodules
+        run: git submodule update --init --recursive --depth 1 || git submodule update --init --recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 8
+      - name: Tools
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+        run: brew install ldid make || true
+      - name: Java runtimes
+        uses: actions/cache@v4
+        with:
+          path: depends
+          key: jre-ios-1
+      - name: Build
+        run: |
+          export BOOTJDK="$JAVA_HOME/bin"
+          gmake -j$(sysctl -n hw.ncpu) payload PLATFORM=7
+      - name: Simulator
+        timeout-minutes: 20
+        run: bash ferramentas/simulador/testa.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulador
+          path: fotos
+          retention-days: 14

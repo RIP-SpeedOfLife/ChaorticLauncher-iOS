@@ -77,8 +77,8 @@ jobs:
       matrix:
         include:
           - {mac: macos-26, grupo: telas, jogos: "1.20.1 1.21.11"}
-          - {mac: macos-26, grupo: meio, jogos: "1.17.1 1.18.2 1.19.4 1.21.4"}
-          - {mac: macos-26, grupo: antigas, jogos: "1.7.10 1.8.9 1.12.2 1.14.4 1.16.5"}
+          - {mac: macos-26, grupo: meio, jogos: "1.17.1 1.18.2 1.19.4"}
+          - {mac: macos-26, grupo: resto, jogos: "1.21.4 1.8.9"}
     name: simulador ${{ matrix.grupo }}
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 60

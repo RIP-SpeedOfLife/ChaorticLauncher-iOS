@@ -27,6 +27,7 @@ abre() { # etiqueta lingua [aba]
 joga() { # versão[:motor gráfico]
   local n=${1//:/-}
   python3 "$(dirname "$0")/prepara_jogo.py" "$dados/Documents" "$1" || { falhas="$falhas baixar-$n"; return; }
+  rm -f "$dados/Documents/latestlog.txt"   # senao le o registro da versao anterior
   SIMCTL_CHILD_CHAORTIC_JOGAR=1 xcrun simctl launch "$d" "$id"
   local r=demorou
   for i in $(seq 60); do

@@ -56,6 +56,26 @@ void gl_simulator_gpu() {
     method_setImplementation(m, imp_implementationWithBlock(^BOOL(id self, NSInteger family) {
         return (family >= 1001 && family <= 1004) || orig(self, @selector(supportsFamily:), family);
     }));
+
+    // No simulador cada lista de buffers tem de comecar num multiplo de 256; este ANGLE, feito para aparelho, usa 4.
+    // Com todas do tamanho de um multiplo de 256, uma depois da outra, todas comecam certo.
+    Method len = class_getInstanceMethod(objc_getClass("MTLSimArgumentEncoder"), @selector(encodedLength));
+    NSLog(@"[Simulator] MTLSimArgumentEncoder %s", len ? "ok" : "nao achei");
+    if (len) {
+        NSUInteger (*real)(id, SEL) = (void *)method_getImplementation(len);
+        method_setImplementation(len, imp_implementationWithBlock(^NSUInteger(id self) {
+            return (real(self, @selector(encodedLength)) + 255) & ~(NSUInteger)255;
+        }));
+    }
+    Method buf = class_getInstanceMethod([device class], @selector(newBufferWithLength:options:));
+    if (buf) {
+        id (*make)(id, SEL, NSUInteger, NSUInteger) __attribute__((ns_returns_retained)) = (void *)method_getImplementation(buf);
+        method_setImplementation(buf, imp_implementationWithBlock(^id(id self, NSUInteger size, NSUInteger options) __attribute__((ns_returns_retained)) {
+            id b = make(self, @selector(newBufferWithLength:options:), size, options);
+            if (!b) NSLog(@"[Simulator] sem buffer de %lu bytes, opcoes %lu", (unsigned long)size, (unsigned long)options);
+            return b;
+        }));
+    }
 }
 
 static bool gl_init() {

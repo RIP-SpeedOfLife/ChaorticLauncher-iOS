@@ -81,6 +81,8 @@ joga() { # versão[:motor gráfico]
   cp "$dados"/Documents/instances/default/hs_err* "$dados"/Documents/instances/default/crash-reports/* fotos/ 2>/dev/null
   echo "jogo $1: $r" | tee -a fotos/resultado.txt "${GITHUB_STEP_SUMMARY:-/dev/null}"; [ "$r" = "abriu, entrou no mundo" ] || { falhas="$falhas jogo-$n"; tail -60 "fotos/jogo-$n-log.txt" | cut -c1-300; }
   xcrun simctl terminate "$d" "$id"
+  # se a placa de video do simulador caiu junto, as versoes seguintes cairiam por causa dela
+  [[ "$r" = abriu* ]] || { xcrun simctl shutdown "$d"; xcrun simctl boot "$d"; xcrun simctl bootstatus "$d" -b | tail -1; }
 }
 liga iPhone; abre iphone-pt pt-BR; abre iphone-en en-US
 [ "$TELAS" = false ] || for a in 1 2 3 4; do abre "iphone-pt-aba$a" pt-BR $a; done

@@ -40,6 +40,8 @@ jobs:
         run: bash ferramentas/prepara_mac.sh
       - name: Rust
         run: bash ferramentas/faz_rust.sh
+      - name: JIT
+        run: bash ferramentas/faz_jit.sh
       - id: java
         uses: actions/cache/restore@v4
         with:

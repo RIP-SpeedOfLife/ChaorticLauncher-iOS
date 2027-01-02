@@ -1,0 +1,296 @@
+#import <AVFoundation/AVFoundation.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <UserNotifications/UserNotifications.h>
+#import "ChaorticJIT.h"
+#import "ChaorticUI.h"
+#import "utils.h"
+#include <arpa/inet.h>
+#include <dlfcn.h>
+#include <ifaddrs.h>
+
+@interface NSObject (ChaorticExtension) // NSExtension, que a Apple nao publica; o LiveContainer usa o mesmo caminho
++ (id)extensionWithIdentifier:(NSString *)identifier error:(NSError **)error;
+- (void)beginExtensionRequestWithInputItems:(NSArray *)items completion:(void (^)(NSUUID *request))completion;
+- (void)setRequestCompletionBlock:(void (^)(NSUUID *request, NSArray *items))block;
+- (void)setRequestInterruptionBlock:(void (^)(NSUUID *request))block;
+- (void)setRequestCancellationBlock:(void (^)(NSUUID *request, NSError *error))block;
+@end
+
+static NSBundle *helperBundle(void) {
+    return [NSBundle bundleWithPath:[NSBundle.mainBundle.builtInPlugInsPath stringByAppendingPathComponent:@"ChaorticJIT.appex"]];
+}
+
+static NSString *pairingPath(void) { // o mesmo lugar que os instaladores (iloader, idevice_pair) conhecem
+    NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+    NSString *dir = [docs stringByAppendingPathComponent:@"StikJIT"];
+    [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    return [dir stringByAppendingPathComponent:@"pairingFile.plist"];
+}
+
+static void *jitSymbol(const char *name) {
+    static void *lib;
+    if (!lib) lib = dlopen([NSBundle.mainBundle.privateFrameworksPath stringByAppendingPathComponent:@"libchaosjit.dylib"].UTF8String, RTLD_NOW);
+    if (!lib) NSLog(@"[JIT] %s", dlerror());
+    return lib ? dlsym(lib, name) : NULL;
+}
+
+BOOL chJITBuiltIn(void) {
+    if (@available(iOS 17.4, *)) return !getenv("LC_HOME_PATH") && helperBundle().bundleIdentifier && NSClassFromString(@"NSExtension");
+    return NO;
+}
+
+BOOL chJITPaired(void) {
+    return [NSFileManager.defaultManager fileExistsAtPath:pairingPath()];
+}
+
+static BOOL vpnOn(void) { // a LocalDevVPN cria uma rede 10.7.0.x dentro do aparelho
+    struct ifaddrs *list, *i;
+    BOOL on = NO;
+    if (getifaddrs(&list)) return NO;
+    for (i = list; i && !on; i = i->ifa_next)
+        if (i->ifa_addr && i->ifa_addr->sa_family == AF_INET && !strncmp(i->ifa_name, "utun", 4))
+            on = (ntohl(((struct sockaddr_in *)i->ifa_addr)->sin_addr.s_addr) >> 8) == 0x0a0700;
+    freeifaddrs(list);
+    return on;
+}
+
+@interface ChaorticJIT : NSObject <UIDocumentPickerDelegate>
+@property(nonatomic) UIViewController *vc;
+@property(nonatomic) UIAlertController *alert;
+@property(nonatomic, copy) dispatch_block_t ready, canceled;
+@property(nonatomic) AVAudioPlayer *silence;
+@property(nonatomic) NSUInteger turn; // muda quando um passo acaba ou e cancelado; respostas atrasadas sao ignoradas
+@end
+
+static ChaorticJIT *current;
+static id helper; // com TXM o ajudante trabalha ate o jogo fechar: nao pode ser solto junto com a tela
+
+static void showPin(const char *pin, void *context) {
+    NSString *code = @(pin ?: "");
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSString *text = [NSString stringWithFormat:CT(@"Código: %@", @"Code: %@", @"Código: %@"), code];
+        current.alert.message = text;
+        UNMutableNotificationContent *note = [UNMutableNotificationContent new];
+        note.title = @"Chaortic";
+        note.body = text;
+        if (@available(iOS 15.0, *)) note.interruptionLevel = UNNotificationInterruptionLevelTimeSensitive;
+        [UNUserNotificationCenter.currentNotificationCenter addNotificationRequest:
+            [UNNotificationRequest requestWithIdentifier:@"jit-pin" content:note trigger:nil] withCompletionHandler:nil];
+    });
+}
+
+@implementation ChaorticJIT
+
+- (void)say:(NSString *)title text:(NSString *)text actions:(NSArray<UIAlertAction *> *)actions {
+    self.turn++;
+    UIAlertController *next = [UIAlertController alertControllerWithTitle:title message:text preferredStyle:UIAlertControllerStyleAlert];
+    for (UIAlertAction *a in actions) [next addAction:a];
+    __weak ChaorticJIT *me = self;
+    [next addAction:[UIAlertAction actionWithTitle:CT(@"Cancelar", @"Cancel", @"Cancelar") style:UIAlertActionStyleCancel handler:^(UIAlertAction *a) { [me stop]; }]];
+    UIAlertController *old = self.alert;
+    self.alert = next;
+    dispatch_block_t show = ^{ [self.vc presentViewController:next animated:YES completion:nil]; };
+    if (old.presentingViewController) [old dismissViewControllerAnimated:NO completion:show]; else show();
+}
+
+- (UIAlertAction *)button:(NSString *)title does:(dispatch_block_t)block {
+    return [UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { block(); }];
+}
+
+- (void)stop {
+    self.turn++;
+    current = nil;
+    if (self.canceled) self.canceled();
+}
+
+- (void)finish {
+    self.turn++;
+    current = nil;
+    dispatch_block_t ready = self.ready;
+    if (self.alert.presentingViewController) [self.alert dismissViewControllerAnimated:YES completion:ready]; else ready();
+}
+
+#pragma mark - Primeira vez
+
+- (void)setup:(NSString *)problem {
+    NSMutableArray *ways = [NSMutableArray new];
+    BOOL self27 = [NSProcessInfo.processInfo isOperatingSystemAtLeastVersion:(NSOperatingSystemVersion){27, 0, 0}];
+    if (self27) [ways addObject:[self button:CT(@"Parear neste aparelho", @"Pair on this device", @"Vincular en este dispositivo") does:^{ [self pair]; }]];
+    [ways addObject:[self button:CT(@"Escolher o arquivo de pareamento", @"Choose the pairing file", @"Elegir el archivo de vinculación") does:^{ [self pick]; }]];
+    [ways addObject:[self button:CT(@"Como fazer", @"How to do it", @"Cómo hacerlo") does:^{
+        [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://github.com/StikDebug/StikDebug/blob/main/PAIRING.md"] options:@{} completionHandler:nil];
+        [self stop];
+    }]];
+    NSString *text = self27 ? CT(@"O Java precisa do JIT. Prepare uma vez e, depois, ele liga sozinho quando você tocar em Jogar.",
+            @"Java needs JIT. Set it up once and, from then on, it turns on by itself when you tap Play.",
+            @"Java necesita el JIT. Prepáralo una vez y después se activa solo cuando tocas Jugar.")
+        : CT(@"O Java precisa do JIT. Neste iOS, o arquivo de pareamento é feito uma vez em um computador. Depois, o JIT liga sozinho quando você tocar em Jogar.",
+            @"Java needs JIT. On this iOS version, the pairing file is made once on a computer. From then on, JIT turns on by itself when you tap Play.",
+            @"Java necesita el JIT. En este iOS, el archivo de vinculación se crea una vez en una computadora. Después, el JIT se activa solo cuando tocas Jugar.");
+    [self say:CT(@"Só na primeira vez", @"Just this once", @"Solo la primera vez") text:problem ? [NSString stringWithFormat:@"%@\n\n%@", problem, text] : text actions:ways];
+}
+
+- (void)pick {
+    UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeItem] asCopy:YES];
+    p.delegate = self;
+    [self.vc presentViewController:p animated:YES completion:nil];
+}
+
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
+    [self stop];
+}
+
+- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    int (*ok)(const char *) = jitSymbol("chaos_jit_pairing_ok");
+    NSData *data = [NSData dataWithContentsOfURL:urls.firstObject];
+    BOOL good = data && ok && ok(urls.firstObject.path.UTF8String) && [data writeToFile:pairingPath() atomically:YES];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2), dispatch_get_main_queue(), ^{ // espera a lista de arquivos fechar
+        if (good) [self connect];
+        else [self setup:CT(@"Esse arquivo não serve.", @"That file doesn't work.", @"Ese archivo no sirve.")];
+    });
+}
+
+// Enquanto a pessoa esta nos Ajustes o iOS pararia o app; um som mudo mantem ele acordado
+- (void)keepAwake:(BOOL)on {
+    AVAudioSession *session = AVAudioSession.sharedInstance;
+    if (!on) {
+        [self.silence stop];
+        self.silence = nil;
+        return;
+    }
+    [session setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
+    [session setActive:YES error:nil];
+    struct __attribute__((packed)) { char riff[4]; uint32_t size; char wave[8]; uint32_t n; uint16_t pcm, ch; uint32_t rate, bytes; uint16_t block, bits; char data[4]; uint32_t len; }
+        head = {"RIFF", 36 + 16000, "WAVEfmt ", 16, 1, 1, 8000, 16000, 2, 16, "data", 16000};
+    NSMutableData *wav = [NSMutableData dataWithBytes:&head length:sizeof head];
+    [wav increaseLengthBy:16000];
+    self.silence = [[AVAudioPlayer alloc] initWithData:wav error:nil];
+    self.silence.numberOfLoops = -1;
+    [self.silence play];
+}
+
+- (void)pair {
+    char *(*pair)(const char *, const char *, void (*)(const char *, void *)) = jitSymbol("chaos_jit_pair");
+    void (*cancel)(void) = jitSymbol("chaos_jit_pair_cancel");
+    if (!pair) return [self setup:@"libchaosjit"];
+    [UNUserNotificationCenter.currentNotificationCenter requestAuthorizationWithOptions:UNAuthorizationOptionAlert | UNAuthorizationOptionSound
+        completionHandler:^(BOOL granted, NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (current != self) return;
+            [self keepAwake:YES];
+            [self say:CT(@"Parear com o Chaortic", @"Pair with Chaortic", @"Vincular con Chaortic")
+                text:CT(@"Abra Ajustes > Privacidade e Segurança > Modo de Desenvolvedor, desça e toque em Chaortic. Digite lá o código que vai aparecer aqui e em uma notificação.",
+                    @"Open Settings > Privacy & Security > Developer Mode, scroll down and tap Chaortic. Type there the code that will show up here and in a notification.",
+                    @"Abre Ajustes > Privacidad y seguridad > Modo de desarrollador, baja y toca Chaortic. Escribe allí el código que aparecerá aquí y en una notificación.")
+                actions:@[]];
+            NSUInteger turn = self.turn;
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                NSString *temp = [NSTemporaryDirectory() stringByAppendingPathComponent:@"pareamento.plist"];
+                char *error = pair("Chaortic", temp.UTF8String, showPin);
+                NSString *text = error ? @(error) : nil;
+                free(error);
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [self keepAwake:NO];
+                    NSData *data = text ? nil : [NSData dataWithContentsOfFile:temp];
+                    [NSFileManager.defaultManager removeItemAtPath:temp error:nil];
+                    if (data) [data writeToFile:pairingPath() atomically:YES];
+                    if (self.turn != turn) return;
+                    data ? [self connect] : [self setup:text];
+                });
+            });
+            // cancelado na tela: solta quem esta esperando o iPhone
+            [NSTimer scheduledTimerWithTimeInterval:0.5 repeats:YES block:^(NSTimer *timer) {
+                if (self.turn == turn) return;
+                cancel();
+                [timer invalidate];
+            }];
+        });
+    }];
+}
+
+#pragma mark - Toda vez
+
+- (void)connect {
+    if (vpnOn()) return [self enable];
+    [self say:CT(@"Ligando o JIT", @"Turning JIT on", @"Activando el JIT") text:CT(@"Ligando a LocalDevVPN...", @"Turning LocalDevVPN on...", @"Activando LocalDevVPN...") actions:@[]];
+    NSUInteger turn = self.turn;
+    [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"localdevvpn://enable?scheme=chaortic"] options:@{} completionHandler:^(BOOL opened) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+            if (self.turn != turn) return;
+            if (!opened) return [self askVPN];
+            __block int left = 60; // 30 segundos com o app na frente
+            [NSTimer scheduledTimerWithTimeInterval:0.5 repeats:YES block:^(NSTimer *timer) {
+                if (self.turn != turn) return [timer invalidate];
+                if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
+                BOOL on = vpnOn();
+                if (!on && left-- > 0) return;
+                [timer invalidate];
+                on ? [self enable] : [self failed:CT(@"A LocalDevVPN não ligou.", @"LocalDevVPN did not turn on.", @"LocalDevVPN no se activó.")];
+            }];
+        });
+    }];
+}
+
+- (void)askVPN {
+    [self say:CT(@"Falta a LocalDevVPN", @"LocalDevVPN is missing", @"Falta LocalDevVPN")
+        text:CT(@"É um app grátis da App Store que deixa o iPhone falar com ele mesmo. Instale uma vez; depois o Chaortic liga ela sozinho.",
+            @"It's a free App Store app that lets the device talk to itself. Install it once; after that, Chaortic turns it on by itself.",
+            @"Es una app gratis de la App Store que deja al dispositivo hablar consigo mismo. Instálala una vez; después Chaortic la activa solo.")
+        actions:@[[self button:CT(@"Abrir a App Store", @"Open the App Store", @"Abrir la App Store") does:^{
+            [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://apps.apple.com/app/localdevvpn/id6755608044"] options:@{} completionHandler:nil];
+            [self stop];
+        }]]];
+}
+
+- (void)enable {
+    [self say:CT(@"Ligando o JIT", @"Turning JIT on", @"Activando el JIT")
+        text:CT(@"Na primeira vez depois de reiniciar o aparelho pode demorar um pouco.", @"The first time after a restart may take a little longer.",
+            @"La primera vez después de reiniciar puede tardar un poco.") actions:@[]];
+    NSUInteger turn = self.turn;
+    NSError *error;
+    helper = [NSClassFromString(@"NSExtension") extensionWithIdentifier:helperBundle().bundleIdentifier error:&error];
+    if (!helper) return [self failed:error.localizedDescription ?: @"NSExtension"];
+
+    NSMutableDictionary *ask = [NSMutableDictionary dictionaryWithDictionary:@{@"pid": @(getpid())}];
+    ask[@"pairing"] = [NSData dataWithContentsOfFile:pairingPath()];
+    ask[@"force"] = @((BOOL)DeviceHasJITFlags(JIT_FLAG_FORCE_MIRRORED | JIT_FLAG_HAS_TXM));
+    ask[@"script"] = [[NSData dataWithContentsOfFile:[NSBundle.mainBundle pathForResource:@"UniversalJIT26" ofType:@"js"]] base64EncodedStringWithOptions:0];
+    void (^ended)(NSString *) = ^(NSString *text) {
+        NSLog(@"[JIT] helper ended: %@", text ?: @"ok");
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self.turn == turn && text && !isJITEnabled(false)) [self failed:text];
+        });
+    };
+    [helper setRequestCompletionBlock:^(NSUUID *request, NSArray *items) {
+        NSExtensionItem *item = items.firstObject;
+        ended([item isKindOfClass:NSExtensionItem.class] ? item.userInfo[@"error"] : nil);
+    }];
+    [helper setRequestInterruptionBlock:^(NSUUID *request) { ended(CT(@"O ajudante fechou.", @"The helper closed.", @"El ayudante se cerró.")); }];
+    [helper setRequestCancellationBlock:^(NSUUID *request, NSError *e) { ended(e.localizedDescription ?: @"cancel"); }];
+    NSExtensionItem *item = [NSExtensionItem new];
+    item.userInfo = ask;
+    [helper beginExtensionRequestWithInputItems:@[item] completion:^(NSUUID *request) { NSLog(@"[JIT] helper started: %@", request); }];
+
+    [NSTimer scheduledTimerWithTimeInterval:0.2 repeats:YES block:^(NSTimer *timer) {
+        if (self.turn != turn) return [timer invalidate];
+        if (!isJITEnabled(false)) return;
+        [timer invalidate];
+        [self finish];
+    }];
+}
+
+- (void)failed:(NSString *)text {
+    NSLog(@"[JIT] %@", text);
+    [self say:CT(@"O JIT não ligou", @"JIT did not turn on", @"El JIT no se activó") text:text actions:@[
+        [self button:CT(@"Tentar de novo", @"Try again", @"Reintentar") does:^{ [self connect]; }],
+        [self button:CT(@"Parear de novo", @"Pair again", @"Vincular de nuevo") does:^{ [self setup:nil]; }]]];
+}
+@end
+
+void chJITEnable(UIViewController *vc, dispatch_block_t ready, dispatch_block_t canceled) {
+    current = [ChaorticJIT new];
+    current.vc = vc;
+    current.ready = ready;
+    current.canceled = canceled;
+    chJITPaired() ? [current connect] : [current setup:nil];
+}

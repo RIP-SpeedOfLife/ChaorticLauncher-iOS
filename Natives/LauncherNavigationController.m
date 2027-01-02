@@ -2,6 +2,7 @@
 #import "authenticator/BaseAuthenticator.h"
 #import "AFNetworking.h"
 #import "ALTServerConnection.h"
+#import "ChaorticJIT.h"
 #import "ChaorticUI.h"
 #import "CustomControlsViewController.h"
 #import "DownloadProgressViewController.h"
@@ -391,6 +392,11 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     } else if (getPrefBool(@"debug.debug_skip_wait_jit")) {
         NSLog(@"Debug option skipped waiting for JIT. Java might not work.");
         handler();
+        return;
+    } else if (chJITBuiltIn() && (chJITPaired() || ![UIApplication.sharedApplication canOpenURL:[NSURL URLWithString:@"stikjit://"]])) {
+        // Sem outro app. Quem ja usa o StikDebug e nunca pareou aqui continua com ele
+        self.progressText.text = localize(@"launcher.wait_jit.title", nil);
+        chJITEnable(self, handler, ^{ self.progressText.text = nil; });
         return;
     } else if (@available(iOS 17.4, *)) {
         NSString *scriptDataString = @"";

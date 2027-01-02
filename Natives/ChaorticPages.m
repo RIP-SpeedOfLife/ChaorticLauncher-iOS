@@ -806,8 +806,8 @@ static void installQueue(NSMutableArray<NSString *> *queue, NSMutableSet *seen, 
     [k addArrangedSubview:chLabel([NSString stringWithFormat:CT(@"Memória: %.1f GB", @"Memory: %.1f GB", @"Memoria: %.1f GB"),
         NSProcessInfo.processInfo.physicalMemory / 1073741824.0], 15, CH_CREAM, NO)];
     [k addArrangedSubview:chLabel(isJITEnabled(false) ? CT(@"JIT: ligado", @"JIT: on", @"JIT: activado")
-        : CT(@"JIT: desligado. Com o StikDebug instalado, ele liga sozinho quando você toca em Jogar.", @"JIT: off. With StikDebug installed, it turns on by itself when you tap Play.",
-             @"JIT: desactivado. Con StikDebug instalado, se activa solo cuando tocas Jugar."), 15, CH_CREAM, NO)];
+        : CT(@"JIT: desligado. Ele liga quando você toca em Jogar.", @"JIT: off. It turns on when you tap Play.",
+             @"JIT: desactivado. Se activa cuando tocas Jugar."), 15, CH_CREAM, NO)];
 
     [self title:CT(@"Algo deu errado?", @"Something went wrong?", @"¿Algo salió mal?") in:self.body];
     [self.body addArrangedSubview:chButton(CT(@"Mandar registro", @"Send log", @"Enviar registro"), CH_ACCENT, UIColor.whiteColor, ^(UIButton *b) {

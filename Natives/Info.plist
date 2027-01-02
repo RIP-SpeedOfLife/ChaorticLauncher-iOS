@@ -114,6 +114,8 @@
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>filza</string>
+		<string>localdevvpn</string>
+		<string>stikjit</string>
 		<string>santander</string>
 		<string>shareddocuments</string>
 	</array>
@@ -126,6 +128,8 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_altserver._tcp</string>
+		<string>_remotepairing._tcp</string>
+		<string>_remotepairing-pairable-host._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Chaortic uses the local network to find and communicate with AltServer and LAN servers.</string>
@@ -161,6 +165,7 @@
 	<true/>
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>audio</string>
 		<string>fetch</string>
 	</array>
 	<key>UIDeviceFamily</key>

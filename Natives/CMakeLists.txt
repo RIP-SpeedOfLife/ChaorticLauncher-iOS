@@ -164,6 +164,7 @@ add_executable(AngelAuraAmethyst
   LauncherProfileEditorViewController.m
   LauncherProfilesViewController.m
   ChaorticUI.m
+  ChaorticJIT.m
   ChaorticPages.m
   LauncherSplitViewController.m
   MinecraftOptionUtils.m
@@ -211,6 +212,7 @@ target_link_libraries(AngelAuraAmethyst
   "-framework QuartzCore"
   "-framework UIKit"
   "-framework UniformTypeIdentifiers"
+  "-framework UserNotifications"
   "-framework UnzipKit"
   "-framework WebKit"
   "-weak_framework SafariServices"

@@ -89,7 +89,9 @@ public class GLFWVulkan {
      */
     @NativeType("int")
     public static boolean glfwVulkanSupported() {
-        return true;
+        // A 26.2 prefere o Vulkan, mas aqui a janela dela e OpenGL (da 26.3 em diante quem responde isso e a janela SDL).
+        // Nas versoes antigas so os mods perguntam, e continuam com o MoltenVK.
+        return System.getProperty("org.lwjgl.shaderc.libname") == null;
     }
 
     // --- [ glfwGetRequiredInstanceExtensions ] ---

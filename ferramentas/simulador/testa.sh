@@ -34,6 +34,23 @@ from collections import Counter   # preta, ou lisa: so o ceu, sem chao nem barra
 raise SystemExit(0 if Counter(bytes(c >> 4 for c in x) for x in p).most_common(1)[0][1] > .7 * len(p) else 1)
 P
 }
+coracoes() { # quantos coracoes vermelhos ha na barra de vida (10 num mundo novo)
+  sips -s format bmp "$1" --out /tmp/vida.bmp > /dev/null 2>&1 && python3 - <<'P'
+import struct
+d = open("/tmp/vida.bmp", "rb").read(); i, = struct.unpack_from("<I", d, 10); w, h = struct.unpack_from("<ii", d, 18); n = d[28] // 8
+linha = (w * n + 3) // 4 * 4; alto = h < 0; h = abs(h); melhor = 0
+for y in range(int(h * .9), h):   # so o pe da tela
+    o = i + (y if alto else h - 1 - y) * linha; grupos = 0; fora = 99; seguidos = 0
+    for x in range(w // 4, w // 2):
+        b, g, r = d[o + x * n:o + x * n + 3]
+        if r > 230 and g < 50 and b < 50:
+            seguidos += 1
+            if seguidos == 4: grupos += 1
+        else: seguidos = 0
+    melhor = max(melhor, grupos)
+print(melhor // 2)   # o coracao tem duas pontas em cima
+P
+}
 mundo() { # nome da foto: Um jogador, Criar mundo (na lista e na tela de criar) e espera entrar
   sleep 10
   for i in $(seq 0 60); do
@@ -49,6 +66,8 @@ mundo() { # nome da foto: Um jogador, Criar mundo (na lista e na tela de criar) 
       for k in 2 3 4 5; do sleep 2; xcrun simctl io "$d" screenshot "fotos/jogo-$1-mundo$k.png" 2>/dev/null; done
       if vivo && ! grep -qE "$erros" "$l"; then
         preta "fotos/jogo-$1-mundo.png" && { echo "entrou no mundo, mas a tela esta VAZIA"; return; }
+        local c=$(coracoes "fotos/jogo-$1-mundo.png")
+        [ "${c:-0}" -ge 9 ] || { echo "entrou no mundo, mas a INTERFACE esta incompleta (${c:-0} coracoes)"; return; }
         echo "entrou no mundo"; return
       fi
       echo "FECHOU no mundo"; return

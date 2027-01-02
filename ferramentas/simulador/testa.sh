@@ -41,6 +41,12 @@ mundo() { # nome da foto: Um jogador, Criar mundo (na lista e na tela de criar) 
   done
   echo "nao entrou no mundo"
 }
+parado() { # onde o jogo travou: pilhas do Java (vao para o registro) e do resto do app
+  local p=$(xcrun simctl spawn "$d" launchctl list | grep "$id" | awk '{print $1}')
+  sample "$p" 2 -file "fotos/jogo-$1-pilhas.txt" > /dev/null 2>&1
+  kill -QUIT "$p"; sleep 4
+  ps -Ao pid,pcpu,rss,comm | sort -k2 -nr | head -15 > "fotos/jogo-$1-programas.txt"
+}
 erros="^exit\\(.*called|Game crashed!|^# A fatal error"
 joga() { # versão[:motor gráfico]
   local n=${1//:/-}
@@ -55,6 +61,7 @@ joga() { # versão[:motor gráfico]
     grep -qE "$erros" "$l" && { r="saiu com erro"; break; }
     [ $i = 8 ] && xcrun simctl io "$d" screenshot "fotos/jogo-$n-inicio.png" 2>/dev/null
   done
+  [ "$r" = demorou ] && parado "$n"
   guarda "jogo-$n"; vivo || r=FECHOU
   [ "$r" = abriu ] && { m=$(mundo "$n"); r="abriu, $m"; cp "$l" "fotos/jogo-$n-log.txt"; }
   cp "$dados"/Documents/instances/default/hs_err* "$dados"/Documents/instances/default/crash-reports/* fotos/ 2>/dev/null

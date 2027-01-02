@@ -8,6 +8,8 @@ on:
     inputs:
       run:
         description: "So testar: numero da execucao que ja tem o app pronto"
+      jogos:
+        description: "So testar estas versoes"
       mac:
         description: "Testar em outro tipo de Mac (ex.: macos-15)"
 
@@ -79,12 +81,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {mac: macos-26, grupo: telas, jogos: "1.20.1 1.21.11"}
-          - {mac: macos-26, grupo: meio, jogos: "1.17.1 1.18.2 1.19.4"}
-          - {mac: macos-26, grupo: resto, jogos: "1.21.4 1.16.5 1.12.2 1.8.9"}
-          - {mac: macos-26, grupo: glfw, jogos: "26.1.2 26.2"}
-          - {mac: macos-26, grupo: sdl, jogos: "26.3 latest"}
+        include: >-
+          ${{ inputs.jogos && fromJSON(format('[{{"mac":"macos-26","grupo":"so","jogos":"{0}"}}]', inputs.jogos)) || fromJSON('[
+            {"mac": "macos-26", "grupo": "telas", "jogos": "1.20.1 1.21.11"},
+            {"mac": "macos-26", "grupo": "meio", "jogos": "1.17.1 1.18.2 1.19.4"},
+            {"mac": "macos-26", "grupo": "resto", "jogos": "1.21.4 1.16.5 1.12.2 1.8.9"},
+            {"mac": "macos-26", "grupo": "glfw", "jogos": "26.1.2 26.2"},
+            {"mac": "macos-26", "grupo": "sdl", "jogos": "26.3 latest"}
+          ]') }}
     name: simulador ${{ matrix.grupo }}
     runs-on: ${{ inputs.mac || matrix.mac }}
     timeout-minutes: 60

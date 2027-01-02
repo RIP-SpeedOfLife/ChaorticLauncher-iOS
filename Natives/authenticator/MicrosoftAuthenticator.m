@@ -24,7 +24,9 @@ typedef void(^XSTSCallback)(NSString *xsts, NSString *uhs);
         self.authData[@"msaRefreshToken"] = response[@"refresh_token"];
         [self acquireXBLToken:response[@"access_token"] callback:callback];
     } failure:^(NSURLSessionDataTask *task, NSError *error) {
-        if (error.code == NSURLErrorDataNotAllowed) {
+        if ([error.domain isEqualToString:NSURLErrorDomain] && (error.code == NSURLErrorDataNotAllowed || error.code == NSURLErrorNotConnectedToInternet
+                || error.code == NSURLErrorCannotFindHost || error.code == NSURLErrorCannotConnectToHost || error.code == NSURLErrorNetworkConnectionLost
+                || error.code == NSURLErrorDNSLookupFailed || error.code == NSURLErrorTimedOut)) {
             // The account token is expired and offline
             self.authData[@"accessToken"] = @"offline";
             callback(nil, YES);

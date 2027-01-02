@@ -3,6 +3,7 @@
 #import <UserNotifications/UserNotifications.h>
 #import "ChaorticJIT.h"
 #import "ChaorticUI.h"
+#import "LauncherPreferences.h"
 #import "utils.h"
 #include <arpa/inet.h>
 #include <errno.h>

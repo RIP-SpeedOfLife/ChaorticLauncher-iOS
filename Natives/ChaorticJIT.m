@@ -146,7 +146,9 @@ static void showPin(const char *pin, void *context) {
     BOOL good = data && ok && ok(urls.firstObject.path.UTF8String) && [data writeToFile:pairingPath() atomically:YES];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2), dispatch_get_main_queue(), ^{ // espera a lista de arquivos fechar
         if (good) [self connect];
-        else [self setup:CT(@"Esse arquivo não serve.", @"That file doesn't work.", @"Ese archivo no sirve.")];
+        else [self setup:CT(@"Esse arquivo não serve. Precisa ser o de pareamento remoto (RPPairing), e não o que o SideStore ou o AltStore usam.",
+            @"That file doesn't work. It must be the remote pairing file (RPPairing), not the one SideStore or AltStore uses.",
+            @"Ese archivo no sirve. Debe ser el de vinculación remota (RPPairing), no el que usan SideStore o AltStore.")];
     });
 }
 
@@ -260,6 +262,11 @@ static void showPin(const char *pin, void *context) {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (self.turn == turn && text && !isJITEnabled(false)) [self failed:text];
         });
+        // terminou sem erro, mas o JIT nao ligou: nao deixa a pessoa esperando para sempre
+        if (!text) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+            if (self.turn == turn && !isJITEnabled(false)) [self failed:CT(@"O ajudante terminou, mas o iOS não liberou o JIT.",
+                @"The helper finished, but iOS did not allow JIT.", @"El ayudante terminó, pero iOS no permitió el JIT.")];
+        });
     };
     [helper setRequestCompletionBlock:^(NSUUID *request, NSArray *items) {
         NSExtensionItem *item = items.firstObject;
@@ -271,11 +278,14 @@ static void showPin(const char *pin, void *context) {
     item.userInfo = ask;
     [helper beginExtensionRequestWithInputItems:@[item] completion:^(NSUUID *request) { NSLog(@"[JIT] helper started: %@", request); }];
 
+    __block int left = 180 * 5; // na primeira vez ele ainda baixa um arquivo da Apple
     [NSTimer scheduledTimerWithTimeInterval:0.2 repeats:YES block:^(NSTimer *timer) {
         if (self.turn != turn) return [timer invalidate];
-        if (!isJITEnabled(false)) return;
+        BOOL on = isJITEnabled(false);
+        if (!on && left-- > 0) return;
         [timer invalidate];
-        [self finish];
+        on ? [self finish] : [self failed:CT(@"Demorou demais. Confira a internet e a LocalDevVPN.", @"It took too long. Check the internet and LocalDevVPN.",
+            @"Tardó demasiado. Revisa internet y LocalDevVPN.")];
     }];
 }
 

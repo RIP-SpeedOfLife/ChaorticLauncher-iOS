@@ -90,7 +90,7 @@ arq = casa + "/launcher_preferences_v2.plist"
 pref = plistlib.load(open(arq, "rb"))
 pref["internal"]["selected_account"] = "Teste"
 pref["debug"]["debug_skip_wait_jit"] = True
-pref["general"]["check_sha"] = False
+pref["general"]["check_sha"] = bool(pacote)   # no importar tem de ser como no aparelho
 pref["general"]["debug_logging"] = True
 pref["video"]["renderer"] = motor or "auto"
 pref["control"]["hardware_hide"] = pref["control"]["recording_hide"] = False  # os botoes tem de sair nas fotos

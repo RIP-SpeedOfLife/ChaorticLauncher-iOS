@@ -394,7 +394,9 @@ static BOOL ownerOnThisDevice(void) {
 }
 
 - (BOOL)checkSHA:(NSString *)sha forFile:(NSString *)path altName:(NSString *)altName logSuccess:(BOOL)logSuccess {
-    if (getPrefBool(@"general.check_sha")) {
+    // no simulador o JNA vai trocado de proposito (ferramentas/simulador/prepara_jogo.py)
+    BOOL swapped = getenv("SIMULATOR_DEVICE_NAME") && [path containsString:@"/net/java/dev/jna/jna/"];
+    if (getPrefBool(@"general.check_sha") && !swapped) {
         return [self checkSHAIgnorePref:sha forFile:path altName:altName logSuccess:logSuccess];
     } else {
         return [NSFileManager.defaultManager fileExistsAtPath:path];

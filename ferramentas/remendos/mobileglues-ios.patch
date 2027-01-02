@@ -1,3 +1,37 @@
+diff --git a/MobileGlues-cpp/gl/buffer.cpp b/MobileGlues-cpp/gl/buffer.cpp
+--- a/MobileGlues-cpp/gl/buffer.cpp
++++ b/MobileGlues-cpp/gl/buffer.cpp
+@@ -10,6 +10,9 @@
+ #include "../egl/context.h"
+ #include <mutex>
+ #include <memory>
++#include <vector>
++#include <cstdio>
++#include <cstdlib>
+ #include <ska/flat_hash_map.hpp>
+ #include <array>
+ #include "texture.h"
+@@ -923,6 +926,20 @@
+ void glCopyBufferSubData(GLenum readTarget, GLenum writeTarget, GLintptr readOffset, GLintptr writeOffset,
+                          GLsizeiptr size) {
+     LOG()
++#ifdef __APPLE__
++    // Chaortic: simulator experiment, copies through the CPU instead of the GPU
++    static const bool by_cpu = getenv("SIMULATOR_DEVICE_NAME") && getenv("CHAORTIC_COPIA");
++    static const bool tell = getenv("SIMULATOR_DEVICE_NAME") && getenv("CHAORTIC_TRACO");
++    static int copies = 0;
++    if (tell && copies++ % 500 < 3)
++        printf("[traco] copy %ld from %ld to %ld\n", (long)size, (long)readOffset, (long)writeOffset);
++    void* from = by_cpu ? GLES.glMapBufferRange(readTarget, readOffset, size, GL_MAP_READ_BIT) : nullptr;
++    if (from) {
++        std::vector<char> bytes((const char*)from, (const char*)from + size);
++        GLES.glUnmapBuffer(readTarget);
++        GLES.glBufferSubData(writeTarget, writeOffset, size, bytes.data());
++    } else
++#endif
+     GLES.glCopyBufferSubData(readTarget, writeTarget, readOffset, writeOffset, size);
+     mg_texel_written(written_buffer(writeTarget), writeOffset, size);
+     CHECK_GL_ERROR
 diff --git a/MobileGlues-cpp/gl/drawing.cpp b/MobileGlues-cpp/gl/drawing.cpp
 --- a/MobileGlues-cpp/gl/drawing.cpp
 +++ b/MobileGlues-cpp/gl/drawing.cpp

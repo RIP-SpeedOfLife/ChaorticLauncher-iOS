@@ -82,6 +82,8 @@ joga() { # versão[:motor gráfico]
   cp "$dados"/Documents/instances/default/hs_err* "$dados"/Documents/instances/default/crash-reports/* fotos/ 2>/dev/null
   echo "jogo $1: $r" | tee -a fotos/resultado.txt "${GITHUB_STEP_SUMMARY:-/dev/null}"; [ "$r" = "abriu, entrou no mundo" ] || { falhas="$falhas jogo-$n"; tail -60 "fotos/jogo-$n-log.txt" | cut -c1-300; }
   xcrun simctl terminate "$d" "$id"
+  # o motivo de a placa de video do simulador ter recusado algo so aparece no registro do Mac
+  [[ "$r" = *FECHOU* ]] && { log show --last 6m --style compact --predicate 'process == "SimMetalHost" OR process == "MTLSimDriverHost"' 2>/dev/null | tail -80 > "fotos/jogo-$n-video.txt"; grep -iE "assert|fail|must|invalid" "fotos/jogo-$n-video.txt" | tail -8 | cut -c1-400; }
   # se a placa de video do simulador caiu junto, as versoes seguintes cairiam por causa dela
   [[ "$r" = abriu* ]] || { xcrun simctl shutdown "$d"; xcrun simctl boot "$d"; xcrun simctl bootstatus "$d" -b | tail -1; }
 }

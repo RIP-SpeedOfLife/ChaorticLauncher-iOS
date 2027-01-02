@@ -72,8 +72,59 @@ void gl_simulator_gpu() {
         id (*make)(id, SEL, NSUInteger, NSUInteger) __attribute__((ns_returns_retained)) = (void *)method_getImplementation(buf);
         method_setImplementation(buf, imp_implementationWithBlock(^id(id self, NSUInteger size, NSUInteger options) __attribute__((ns_returns_retained)) {
             id b = make(self, @selector(newBufferWithLength:options:), size, options);
-            if (!b) NSLog(@"[Simulator] sem buffer de %lu bytes, opcoes %lu", (unsigned long)size, (unsigned long)options);
+            static int said;
+            if (!b && said++ < 3) NSLog(@"[Simulator] sem buffer de %lu bytes, opcoes %lu\n%@", (unsigned long)size, (unsigned long)options, NSThread.callStackSymbols);
             return b;
+        }));
+    }
+
+    // Cada buffer posto na lista tambem tem de comecar num multiplo de 256. Os que nao comecam vao numa copia,
+    // que precisa ser declarada ao desenho (useResource) junto com o original.
+    Class args = objc_getClass("MTLSimArgumentEncoder");
+    static NSMutableArray *copies; // copias ainda nao declaradas
+    static NSMutableArray *kept;   // as ultimas continuam vivas ate a placa de video terminar com elas
+    copies = [NSMutableArray new];
+    kept = [NSMutableArray new];
+    Method set = class_getInstanceMethod(args, @selector(setBuffer:offset:atIndex:));
+    if (set) {
+        void (*real)(id, SEL, id, NSUInteger, NSUInteger) = (void *)method_getImplementation(set);
+        method_setImplementation(set, imp_implementationWithBlock(^(id self, id<MTLBuffer> b, NSUInteger offset, NSUInteger index) {
+            static int said;
+            if ((!b || offset % 256 || offset >= b.length) && said++ < 20)
+                NSLog(@"[Simulator] lista: buffer %lu de %lu bytes, comeco %lu", (unsigned long)index, (unsigned long)b.length, (unsigned long)offset);
+            if (!b) return;
+            if (offset >= b.length) offset = 0;
+            if (offset % 256 && b.contents) {
+                NSUInteger size = MIN(b.length - offset, 65536);
+                id<MTLBuffer> copy = [b.device newBufferWithLength:size options:MTLResourceStorageModeShared];
+                memcpy(copy.contents, (char *)b.contents + offset, size);
+                [copies addObject:copy];
+                [kept addObject:copy];
+                if (kept.count > 8192) [kept removeObjectsInRange:NSMakeRange(0, 4096)];
+                b = copy;
+                offset = 0;
+            }
+            real(self, @selector(setBuffer:offset:atIndex:), b, offset, index);
+        }));
+    }
+    Method put = class_getInstanceMethod(args, @selector(setArgumentBuffer:offset:));
+    if (put) {
+        void (*real)(id, SEL, id, NSUInteger) = (void *)method_getImplementation(put);
+        method_setImplementation(put, imp_implementationWithBlock(^(id self, id<MTLBuffer> b, NSUInteger offset) {
+            static int said;
+            if ((!b || offset % 256) && said++ < 20)
+                NSLog(@"[Simulator] lista em %p, comeco %lu, tamanho %lu", b, (unsigned long)offset, (unsigned long)[self encodedLength]);
+            real(self, @selector(setArgumentBuffer:offset:), b, offset);
+        }));
+    }
+    Method use = class_getInstanceMethod(objc_getClass("MTLSimRenderCommandEncoder"), @selector(useResource:usage:stages:));
+    NSLog(@"[Simulator] lista %d %d %d", set != NULL, put != NULL, use != NULL);
+    if (use) {
+        void (*real)(id, SEL, id, NSUInteger, NSUInteger) = (void *)method_getImplementation(use);
+        method_setImplementation(use, imp_implementationWithBlock(^(id self, id resource, NSUInteger usage, NSUInteger stages) {
+            for (id copy in copies) real(self, @selector(useResource:usage:stages:), copy, usage, stages);
+            [copies removeAllObjects];
+            real(self, @selector(useResource:usage:stages:), resource, usage, stages);
         }));
     }
 }

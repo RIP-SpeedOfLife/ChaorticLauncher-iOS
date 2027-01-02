@@ -68,7 +68,6 @@ joga() { # versão[:motor gráfico]
   python3 "$(dirname "$0")/prepara_jogo.py" "$dados/Documents" "${1%%+*}" || { falhas="$falhas baixar-$n"; return; }
   rm -f "$dados/Documents/latestlog.txt"   # senao le o registro da versao anterior
   local sem=SIMCTL_CHILD_X; [[ "$1" = *+rust ]] && sem=SIMCTL_CHILD_CHAORTIC_RUST   # versao+rust: com a peca em Rust
-  [[ "$1" = *+lista ]] && sem=SIMCTL_CHILD_CHAORTIC_LISTA   # versao+lista: outro jeito de tratar a lista vazia (gl_bridge.m)
   env $sem=1 SIMCTL_CHILD_CHAORTIC_JOGAR=1 xcrun simctl launch "$d" "$id"
   local r=demorou
   for i in $(seq 60); do

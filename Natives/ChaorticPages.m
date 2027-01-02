@@ -52,18 +52,6 @@ static NSString *minecraftOf(NSDictionary *profile) {
     return [json isKindOfClass:NSDictionary.class] && json[@"inheritsFrom"] ? json[@"inheritsFrom"] : v;
 }
 
-/// Da 26.1 em diante o jogo pede peças (LWJGL 3.4, janela SDL) que o app de iPhone ainda não tem.
-static BOOL tooNew(NSString *mc) {
-    return [mc rangeOfString:@"^(2[6-9]|[3-9][0-9])\\." options:NSRegularExpressionSearch].location != NSNotFound;
-}
-
-static void explainTooNew(NSString *mc) {
-    showDialog([@"Minecraft " stringByAppendingString:mc], CT(
-        @"Esta versão ainda não abre no iPhone e no iPad. Use a 1.21.4 ou mais antiga.",
-        @"This version does not open on iPhone and iPad yet. Use 1.21.4 or older.",
-        @"Esta versión aún no abre en iPhone y iPad. Usa la 1.21.4 o una más antigua."));
-}
-
 static NSString *createProfile(NSString *base, NSString *version) {
     NSString *name = base;
     for (int i = 2; PLProfiles.current.profiles[name]; i++) name = [NSString stringWithFormat:@"%@ (%d)", base, i];
@@ -335,8 +323,7 @@ void chPlayOffline(UIViewController *from, NSString *problem, dispatch_block_t d
         NSString *loader = loaderOf(p), *mc = minecraftOf(p);
         [c addArrangedSubview:chLabel(loader ? [NSString stringWithFormat:@"%@ · %@", mc, loader.capitalizedString] : mc, 14, CH_MUTED, NO)];
         [c addArrangedSubview:chButton(CT(@"Jogar", @"Play", @"Jugar"), CH_GOLD, CH_ON_GOLD, ^(UIButton *b) {
-            if (tooNew(mc)) explainTooNew(mc);
-            else [nav playProfile:name from:b];
+            [nav playProfile:name from:b];
         })];
         UIButton *mods = chButton(@"Mods", CH_CARD_H, CH_CREAM, ^(UIButton *b) {
             ChaorticModsViewController *vc = [ChaorticModsViewController new];
@@ -441,11 +428,8 @@ void chPlayOffline(UIViewController *from, NSString *problem, dispatch_block_t d
         UIStackView *names = [[UIStackView alloc] initWithArrangedSubviews:@[chLabel(vid, 17, CH_CREAM, YES),
             chLabel([v[@"releaseTime"] length] >= 10 ? [v[@"releaseTime"] substringToIndex:10] : @"", 13, CH_MUTED, NO)]];
         names.axis = UILayoutConstraintAxisVertical;
-        BOOL soon = tooNew(vid);
-        UIButton *make = chButton(soon ? CT(@"Em breve", @"Soon", @"Pronto") : CT(@"Criar", @"Create", @"Crear"), soon ? CH_CARD_H : CH_ACCENT,
-            soon ? CH_MUTED : UIColor.whiteColor, ^(UIButton *b) {
-            if (soon) explainTooNew(vid);
-            else [weakSelf create:vid button:b];
+        UIButton *make = chButton(CT(@"Criar", @"Create", @"Crear"), CH_ACCENT, UIColor.whiteColor, ^(UIButton *b) {
+            [weakSelf create:vid button:b];
         });
         [make.widthAnchor constraintEqualToConstant:96].active = YES;
         UIStackView *r = [[UIStackView alloc] initWithArrangedSubviews:@[names, make]];

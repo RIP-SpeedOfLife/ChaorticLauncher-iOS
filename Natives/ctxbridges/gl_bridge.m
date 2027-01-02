@@ -81,33 +81,6 @@ void gl_simulator_gpu() {
         }));
     }
 
-    // Aqui a lista feita a partir do shader vem com tamanho 0 e nada que use blocos (UBO) aparece na tela: tudo da
-    // 1.21.6 em diante. Troca por uma lista igual, descrita a mao: ponteiros seguidos, um por bloco.
-    // CHAORTIC_LISTA escreve os enderecos direto no buffer, sem montador (o outro jeito, para comparar).
-    id<MTLLibrary> lib = [device newLibraryWithSource:@"#include <metal_stdlib>\nusing namespace metal; struct A { constant float4 *a [[id(0)]]; constant float4 *b [[id(1)]]; };"
-        "vertex float4 f(constant A &x [[buffer(0)]], uint i [[vertex_id]]) { return x.a[i] + x.b[i]; }" options:nil error:nil];
-    id<MTLFunction> function = [lib newFunctionWithName:@"f"];
-    Method encoder = function ? class_getInstanceMethod([function class], @selector(newArgumentEncoderWithBufferIndex:)) : NULL;
-    if (realLength) NSLog(@"[Simulator] teste da lista: %@, tamanho %lu", [function class], (unsigned long)realLength([function newArgumentEncoderWithBufferIndex:0], @selector(encodedLength)));
-    if (encoder) {
-        id (*make)(id, SEL, NSUInteger) __attribute__((ns_returns_retained)) = (void *)method_getImplementation(encoder);
-        method_setImplementation(encoder, imp_implementationWithBlock(^id(id self, NSUInteger index) __attribute__((ns_returns_retained)) {
-            id made = make(self, @selector(newArgumentEncoderWithBufferIndex:), index);
-            if (!made || !realLength || realLength(made, @selector(encodedLength)) || getenv("CHAORTIC_LISTA")) return made;
-            NSMutableArray *slots = [NSMutableArray new];
-            for (int i = 0; i < 31; i++) {
-                MTLArgumentDescriptor *slot = [objc_getClass("MTLArgumentDescriptor") argumentDescriptor]; // o app nao e ligado a Metal
-                slot.dataType = MTLDataTypePointer;
-                slot.index = i;
-                [slots addObject:slot];
-            }
-            id mine = [device newArgumentEncoderWithArguments:slots];
-            static BOOL said;
-            if (!said) { said = YES; NSLog(@"[Simulator] lista descrita a mao: %@, tamanho %lu", [mine class], mine ? (unsigned long)realLength(mine, @selector(encodedLength)) : 0); }
-            return mine ?: made;
-        }));
-    }
-
     // Cada buffer posto na lista tambem tem de comecar num multiplo de 256. Os que nao comecam vao numa copia,
     // que precisa ser declarada ao desenho (useResource) junto com o original.
     Class args = objc_getClass("MTLSimArgumentEncoder");
@@ -135,13 +108,15 @@ void gl_simulator_gpu() {
                 b = copy;
                 offset = 0;
             }
-            if (realLength && !realLength(self, @selector(encodedLength))) { // sem montador que sirva
+            if (realLength && !realLength(self, @selector(encodedLength))) {
+                // O montador do simulador diz que toda lista tem tamanho 0 (ate a de um shader de duas linhas) e nao grava nada:
+                // sem isto, da 1.21.6 em diante a tela fica vazia. A lista e so uma fila de enderecos, entao escreve direto.
                 id<MTLBuffer> list = objc_getAssociatedObject(self, &listKey);
                 NSUInteger start = [objc_getAssociatedObject(self, &startKey) unsignedIntegerValue];
                 if (@available(iOS 16.0, *)) {
-                    BOOL can = getenv("CHAORTIC_LISTA") && list.contents && start + index * 8 + 8 <= list.length && [b respondsToSelector:@selector(gpuAddress)];
+                    BOOL can = list.contents && start + index * 8 + 8 <= list.length && [b respondsToSelector:@selector(gpuAddress)];
                     static int seen;
-                    if (seen++ < 6) NSLog(@"[Simulator] lista de tamanho 0: buffer %lu, endereco %llx", (unsigned long)index, can ? b.gpuAddress : 0);
+                    if (seen++ < 2) NSLog(@"[Simulator] lista de tamanho 0: buffer %lu, endereco %llx", (unsigned long)index, can ? b.gpuAddress : 0);
                     if (can) *(uint64_t *)((char *)list.contents + start + index * 8) = b.gpuAddress + offset;
                 }
                 return;

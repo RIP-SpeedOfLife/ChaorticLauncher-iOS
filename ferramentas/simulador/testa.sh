@@ -45,6 +45,8 @@ mundo() { # nome da foto: Um jogador, Criar mundo (na lista e na tela de criar) 
     fi
     if grep -qE "logged in with entity id|joined the game" "$l"; then
       sleep 25; xcrun simctl io "$d" screenshot "fotos/jogo-$1-mundo.png" 2>/dev/null
+      # mais fotos: mostram se algo na tela pisca ou some
+      for k in 2 3 4 5; do sleep 2; xcrun simctl io "$d" screenshot "fotos/jogo-$1-mundo$k.png" 2>/dev/null; done
       if vivo && ! grep -qE "$erros" "$l"; then
         preta "fotos/jogo-$1-mundo.png" && { echo "entrou no mundo, mas a tela esta VAZIA"; return; }
         echo "entrou no mundo"; return
@@ -68,7 +70,9 @@ joga() { # versão[:motor gráfico]
   python3 "$(dirname "$0")/prepara_jogo.py" "$dados/Documents" "${1%%+*}" || { falhas="$falhas baixar-$n"; return; }
   rm -f "$dados/Documents/latestlog.txt"   # senao le o registro da versao anterior
   local sem=SIMCTL_CHILD_X; [[ "$1" = *+rust ]] && sem=SIMCTL_CHILD_CHAORTIC_RUST   # versao+rust: com a peca em Rust
-  env $sem=1 SIMCTL_CHILD_CHAORTIC_JOGAR=1 xcrun simctl launch "$d" "$id"
+  # versao+gl: a LWJGL conta no registro quais funcoes graficas faltam
+  local gl=SIMCTL_CHILD_Y=1; [[ "$1" = *+gl ]] && gl="SIMCTL_CHILD_JAVA_TOOL_OPTIONS=-Dorg.lwjgl.util.Debug=true"
+  env "$gl" $sem=1 SIMCTL_CHILD_CHAORTIC_JOGAR=1 xcrun simctl launch "$d" "$id"
   local r=demorou
   for i in $(seq 60); do
     sleep 4; l="$dados/Documents/latestlog.txt"

@@ -10,9 +10,10 @@ vtool -show-build "$app/AngelAuraAmethyst" | head -8
 xcrun simctl list devices available > fotos/aparelhos.txt
 if [ -n "$ios" ]; then
   if ! grep -q "^-- iOS $ios" fotos/aparelhos.txt; then   # nao vem no Mac: baixa da Apple
-    x=$(ls -d /Applications/Xcode_16*.app | tail -1); sudo xcode-select -s "$x"; echo "baixando o iOS $ios com $x"
-    xcodebuild -downloadPlatform iOS -buildVersion "$ios" 2>&1 | tail -2
+    x=$(ls -d /Applications/Xcode_16.*.app | sort -V | tail -1); sudo xcode-select -s "$x"; echo "baixando o iOS $ios com $x"
+    xcodebuild -downloadPlatform iOS -buildVersion "$ios" 2>&1 | tail -4
     rt=$(xcrun simctl list runtimes | grep "iOS $ios" | grep -oE 'com.apple[^ ]*' | tail -1)
+    [ -n "$rt" ] || { echo "nao deu para baixar o iOS $ios" | tee -a fotos/resultado.txt; xcrun simctl list runtimes; exit 1; }
     xcrun simctl create "iPad teste" "iPad (10th generation)" "$rt"; xcrun simctl create "iPhone teste" "iPhone 15" "$rt"
     xcrun simctl list devices available > fotos/aparelhos.txt
   fi
@@ -106,7 +107,8 @@ joga() { # versão[:motor gráfico]
   # versao+gl: a LWJGL conta no registro quais funcoes graficas faltam
   local gl=SIMCTL_CHILD_Y=1; [[ "$1" = *+gl ]] && gl="SIMCTL_CHILD_JAVA_TOOL_OPTIONS=-Dorg.lwjgl.util.Debug=true"
   local tr=SIMCTL_CHILD_Z=1; [[ "$1" = *+traco* ]] && tr=SIMCTL_CHILD_CHAORTIC_TRACO=1   # versao+traco: cada desenho de um quadro
-  local co=SIMCTL_CHILD_W=1; [[ "$1" = *+copia ]] && co=SIMCTL_CHILD_CHAORTIC_COPIA=1   # sem o conserto dos blocos reaproveitados, para comparar
+  # versao+m1 (blocos como o jogo pediu), +m2 (nunca escreve sem esperar) ou +m3 (espera a GPU a cada quadro), para comparar
+  local co=SIMCTL_CHILD_W=1; [[ "$1" =~ \+m([1-3]) ]] && co=SIMCTL_CHILD_CHAORTIC_COPIA=${BASH_REMATCH[1]}
   env "$gl" $tr $co $im $sem=1 SIMCTL_CHILD_CHAORTIC_JOGAR=1 xcrun simctl launch "$d" "$id"
   local r=demorou
   for i in $(seq 60); do

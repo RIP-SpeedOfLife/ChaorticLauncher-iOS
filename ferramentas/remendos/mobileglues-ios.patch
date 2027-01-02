@@ -1,5 +1,5 @@
 diff --git a/MobileGlues-cpp/gl/buffer.cpp b/MobileGlues-cpp/gl/buffer.cpp
-index 2708c21..2ce097a 100644
+index 2708c21..95dc39d 100644
 --- a/MobileGlues-cpp/gl/buffer.cpp
 +++ b/MobileGlues-cpp/gl/buffer.cpp
 @@ -10,6 +10,9 @@
@@ -12,7 +12,7 @@ index 2708c21..2ce097a 100644
  #include <ska/flat_hash_map.hpp>
  #include <array>
  #include "texture.h"
-@@ -920,11 +923,45 @@ GLuint written_buffer(GLenum target) {
+@@ -920,11 +923,66 @@ GLuint written_buffer(GLenum target) {
  }
  } // namespace
  
@@ -20,6 +20,25 @@ index 2708c21..2ce097a 100644
 +#include "recycled.h"
 +static mg_recycled_t g_recycled;
 +void mg_recycled_fence() { g_recycled.fence(); }
++
++// Chaortic: simulator tests only. CHAORTIC_COPIA: 1 = as the game asked, 2 = never unsynchronized, 3 = finish at each fence
++int mg_sim_mode() {
++    static const int mode = getenv("SIMULATOR_DEVICE_NAME") && getenv("CHAORTIC_COPIA") ? atoi(getenv("CHAORTIC_COPIA")) : 0;
++    return mode;
++}
++extern int mg_sim_presents; // gl/drawing.cpp
++bool mg_sim_frame() {
++    static const bool on = getenv("SIMULATOR_DEVICE_NAME") && getenv("CHAORTIC_TRACO");
++    return on && mg_sim_presents >= 400 && mg_sim_presents % 400 == 1;
++}
++static void sim_buffer(const char* what, GLenum target, GLintptr offset, GLsizeiptr size, GLbitfield access) {
++    static int lines = 0, frame = -1;
++    if (!mg_sim_frame()) return;
++    if (frame != mg_sim_presents) frame = mg_sim_presents, lines = 0;
++    if (lines++ > 250) return;
++    printf("[buf] %d %s %u of %zu at %ld + %ld access %x\n", frame, what, mg_driver_bound_buffer(target),
++           get_buffer_data_size(find_bound_buffer_by_target(target)), (long)offset, (long)size, access);
++}
 +
 +// Minecraft 26.2+ writes each frame into 512 KiB blocks, mapped as unsynchronized, and takes a block
 +// back on the very next frame. ANGLE then writes over vertices Metal has not read yet: the start of
@@ -31,7 +50,7 @@ index 2708c21..2ce097a 100644
 +    const auto what = g_recycled.write(name, offset, length);
 +    if (!(access & GL_MAP_UNSYNCHRONIZED_BIT) || what == mg_recycled_t::FRESH) return access;
 +    static const bool tell = getenv("SIMULATOR_DEVICE_NAME") && getenv("CHAORTIC_TRACO");
-+    static const bool off = getenv("SIMULATOR_DEVICE_NAME") && getenv("CHAORTIC_COPIA"); // tests: as the game asked
++    const bool off = mg_sim_mode() == 1;
 +    static int renewed = 0, waited = 0;
 +    const bool renew = what == mg_recycled_t::RENEW && (access & GL_MAP_INVALIDATE_RANGE_BIT);
 +    ++(renew ? renewed : waited);
@@ -54,51 +73,58 @@ index 2708c21..2ce097a 100644
      mg_texel_written(written_buffer(writeTarget), writeOffset, size);
 +#ifdef __APPLE__
 +    recycled_write(writeTarget, writeOffset, size);
++    sim_buffer("copy from", readTarget, readOffset, size, 0);
++    sim_buffer("copy to", writeTarget, writeOffset, size, 0);
 +#endif
      CHECK_GL_ERROR
  }
  
-@@ -935,6 +972,9 @@ void glBufferData(GLenum target, GLsizeiptr size, const void* data, GLenum usage
+@@ -935,6 +993,10 @@ void glBufferData(GLenum target, GLsizeiptr size, const void* data, GLenum usage
      borrowed_target_t t(target);
      GLES.glBufferData(t.target, size, data, usage);
      mg_texel_respecified(written_buffer(target));
 +#ifdef __APPLE__
 +    g_recycled.forget(find_bound_buffer_by_target(target));
++    sim_buffer("data", target, 0, size, usage);
 +#endif
      set_buffer_data_size(find_bound_buffer_by_target(target), size);
      CHECK_GL_ERROR
  }
-@@ -947,6 +987,9 @@ void glBufferSubData(GLenum target, GLintptr offset, GLsizeiptr size, const void
+@@ -947,6 +1009,10 @@ void glBufferSubData(GLenum target, GLintptr offset, GLsizeiptr size, const void
      borrowed_target_t t(target);
      GLES.glBufferSubData(t.target, offset, size, data);
      mg_texel_written(written_buffer(target), offset, size);
 +#ifdef __APPLE__
 +    recycled_write(target, offset, size);
++    sim_buffer("sub", target, offset, size, 0);
 +#endif
      CHECK_GL_ERROR
  }
  
-@@ -1013,6 +1056,9 @@ void* glMapBufferRange(GLenum target, GLintptr offset, GLsizeiptr length, GLbitf
+@@ -1013,6 +1079,11 @@ void* glMapBufferRange(GLenum target, GLintptr offset, GLsizeiptr length, GLbitf
      borrowed_target_t t(target);
      // Nothing can draw from it until it is unmapped, so the write may be noted now.
      if (access & GL_MAP_WRITE_BIT) mg_texel_written(written_buffer(target), offset, length);
 +#ifdef __APPLE__
++    sim_buffer("map", target, offset, length, access);
 +    access = recycled_access(target, offset, length, access);
++    if (mg_sim_mode() == 2) access &= ~GL_MAP_UNSYNCHRONIZED_BIT;
 +#endif
      return GLES.glMapBufferRange(t.target, offset, length, access);
  }
  
 diff --git a/MobileGlues-cpp/gl/drawing.cpp b/MobileGlues-cpp/gl/drawing.cpp
-index 0e3889a..f76e9df 100644
+index 0e3889a..b15e908 100644
 --- a/MobileGlues-cpp/gl/drawing.cpp
 +++ b/MobileGlues-cpp/gl/drawing.cpp
-@@ -286,8 +286,16 @@ void* basevertex_staging(size_t bytes) {
+@@ -286,8 +286,17 @@ void* basevertex_staging(size_t bytes) {
  
  } // namespace
  
 +#ifdef __APPLE__
 +#include <cstdio>
 +#include <cstdlib>
++#include <cstring>
 +static void sim_trace(const char* what, GLsizei count, GLenum type, const void* indices, GLsizei instances, GLint base);
 +#endif
  void glDrawElementsBaseVertex(GLenum mode, GLsizei count, GLenum type, const void* indices, GLint basevertex) {
@@ -109,17 +135,17 @@ index 0e3889a..f76e9df 100644
      LOG_D("glDrawElementsBaseVertex, mode: %d, count: %d, type: %d, indices: %p, basevertex: %d", mode, count, type,
            indices, basevertex);
      prepareForDraw();
-@@ -466,9 +474,37 @@ void glDrawRangeElementsBaseVertex(GLenum mode, GLuint start, GLuint end, GLsize
+@@ -466,9 +475,50 @@ void glDrawRangeElementsBaseVertex(GLenum mode, GLuint start, GLuint end, GLsize
      CHECK_GL_ERROR
  }
  
 +#ifdef __APPLE__
 +// Chaortic: simulator tests only (CHAORTIC_TRACO), what one frame asks to draw
 +int mg_sim_presents = 0;
++bool mg_sim_frame(); // gl/buffer.cpp
 +static void sim_trace(const char* what, GLsizei count, GLenum type, const void* indices, GLsizei instances, GLint base) {
-+    static const bool on = getenv("SIMULATOR_DEVICE_NAME") && getenv("CHAORTIC_TRACO");
 +    static int lines = 0, frame = -1;
-+    if (!on || mg_sim_presents < 400 || mg_sim_presents % 400 != 1) return;
++    if (!mg_sim_frame()) return;
 +    if (frame != mg_sim_presents) frame = mg_sim_presents, lines = 0;
 +    if (lines++ > 250) return;
 +    GLint p = 0, fbo = 0, vbo = 0, ebo = 0, stride = 0, size = 0, bytes = 0;
@@ -132,9 +158,22 @@ index 0e3889a..f76e9df 100644
 +    GLES.glGetVertexAttribiv(0, GL_VERTEX_ATTRIB_ARRAY_SIZE, &size);
 +    GLES.glGetVertexAttribPointerv(0, GL_VERTEX_ATTRIB_ARRAY_POINTER, &at);
 +    if (ebo) GLES.glGetBufferParameteriv(GL_ELEMENT_ARRAY_BUFFER, GL_BUFFER_SIZE, &bytes);
-+    printf("[traco] %d.%d %s n %d t %x i %p x%d base %d | prog %d fbo %d ebo %d(%d) vbo %d stride %d size %d at %p err %x\n",
++    float v[3] = {-1, -1, -1}, w[3] = {-1, -1, -1}; // what the buffer holds now: first vertex of the draw, and the third
++    if (vbo && stride >= 12) {
++        GLint before = 0;
++        GLES.glGetIntegerv(GL_COPY_READ_BUFFER_BINDING, &before);
++        GLES.glBindBuffer(GL_COPY_READ_BUFFER, vbo);
++        const GLintptr from = (GLintptr)at + (GLintptr)base * stride;
++        if (const char* p = (const char*)GLES.glMapBufferRange(GL_COPY_READ_BUFFER, from, stride * 2 + 12, GL_MAP_READ_BIT)) {
++            memcpy(v, p, 12);
++            memcpy(w, p + 2 * stride, 12);
++            GLES.glUnmapBuffer(GL_COPY_READ_BUFFER);
++        }
++        GLES.glBindBuffer(GL_COPY_READ_BUFFER, before);
++    }
++    printf("[traco] %d.%d %s n %d t %x i %p x%d base %d | prog %d fbo %d ebo %d(%d) vbo %d stride %d size %d at %p err %x first %.1f %.1f %.1f | %.1f %.1f %.1f\n",
 +           frame, lines, what, count, type, indices, instances, base, p, fbo, ebo, bytes, vbo, stride, size, at,
-+           GLES.glGetError());
++           GLES.glGetError(), v[0], v[1], v[2], w[0], w[1], w[2]);
 +}
 +#endif
 +
@@ -274,17 +313,19 @@ index b0ff313..5a0a7a0 100644
          (*params) = GL_CONTEXT_CORE_PROFILE_BIT;
          break;
 diff --git a/MobileGlues-cpp/gl/gl_native.cpp b/MobileGlues-cpp/gl/gl_native.cpp
-index 2978177..e3bcff6 100644
+index 2978177..2145c81 100644
 --- a/MobileGlues-cpp/gl/gl_native.cpp
 +++ b/MobileGlues-cpp/gl/gl_native.cpp
-@@ -223,10 +223,29 @@ NATIVE_FUNCTION_HEAD(void, glGetActiveUniformBlockName, GLuint program, GLuint u
+@@ -223,10 +223,32 @@ NATIVE_FUNCTION_HEAD(void, glGetActiveUniformBlockName, GLuint program, GLuint u
  NATIVE_FUNCTION_HEAD(void, glUniformBlockBinding, GLuint program, GLuint uniformBlockIndex, GLuint uniformBlockBinding) NATIVE_FUNCTION_END_NO_RETURN(void, glUniformBlockBinding, program,uniformBlockIndex,uniformBlockBinding)
  NATIVE_FUNCTION_HEAD(void, glDrawArraysInstanced, GLenum mode, GLint first, GLsizei count, GLsizei instancecount) NATIVE_FUNCTION_END_NO_RETURN(void, glDrawArraysInstanced, mode,first,count,instancecount)
  // NATIVE_FUNCTION_HEAD(void, glDrawElementsInstanced, GLenum mode, GLsizei count, GLenum type, const void *indices, GLsizei instancecount) NATIVE_FUNCTION_END_NO_RETURN(void, glDrawElementsInstanced, mode,count,type,indices,instancecount)
 -NATIVE_FUNCTION_HEAD(GLsync, glFenceSync, GLenum condition, GLbitfield flags) NATIVE_FUNCTION_END(GLsync, glFenceSync, condition,flags)
 +#ifdef __APPLE__
 +void mg_recycled_fence(); // gl/buffer.cpp
-+#define MG_FENCED mg_recycled_fence();
++int mg_sim_mode();
++bool mg_sim_frame();
++#define MG_FENCED mg_recycled_fence(); if (mg_sim_mode() == 3) GLES.glFinish(); if (mg_sim_frame()) printf("[buf] fence\n");
 +#else
 +#define MG_FENCED
 +#endif
@@ -297,6 +338,7 @@ index 2978177..e3bcff6 100644
 +NATIVE_FUNCTION_HEAD(GLenum, glClientWaitSync, GLsync sync, GLbitfield flags, GLuint64 timeout)
 +    const GLuint64 limit = 2000000000;
 +    const GLenum ret = GLES.glClientWaitSync(sync, flags | GL_SYNC_FLUSH_COMMANDS_BIT, timeout < limit ? timeout : limit);
++    if (mg_sim_frame()) printf("[buf] wait %llu -> %x\n", (unsigned long long)timeout, ret);
 +    static int late = 0;
 +    if (ret == GL_TIMEOUT_EXPIRED && timeout > limit && late++ < 5)
 +        printf("[MobileGlues] the GPU did not finish in 2 s, going on without waiting\n");

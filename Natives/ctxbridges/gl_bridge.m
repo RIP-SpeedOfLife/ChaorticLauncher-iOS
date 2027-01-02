@@ -96,7 +96,7 @@ void gl_simulator_gpu() {
             if (!made || !realLength || realLength(made, @selector(encodedLength)) || getenv("CHAORTIC_LISTA")) return made;
             NSMutableArray *slots = [NSMutableArray new];
             for (int i = 0; i < 31; i++) {
-                MTLArgumentDescriptor *slot = [MTLArgumentDescriptor argumentDescriptor];
+                MTLArgumentDescriptor *slot = [objc_getClass("MTLArgumentDescriptor") argumentDescriptor]; // o app nao e ligado a Metal
                 slot.dataType = MTLDataTypePointer;
                 slot.index = i;
                 [slots addObject:slot];

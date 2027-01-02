@@ -252,7 +252,7 @@ void chPlayOffline(UIViewController *from, NSString *problem, dispatch_block_t d
                 @"That nickname already belongs to your Microsoft account. Choose another one or use Switch account.", @"Ese nick ya es de tu cuenta de Microsoft. Elige otro o usa Cambiar cuenta."), done);
         [[[LocalAuthenticator alloc] initWithInput:nick] loginWithCallback:^(id status, BOOL success) {
             setPrefObject(@"internal.selected_account", nick);
-            [sidebarViewController updateAccountInfo];
+            [((UINavigationController *)from.splitViewController.viewControllers[0]).viewControllers[0] performSelector:@selector(updateAccountInfo)];
             [NSNotificationCenter.defaultCenter postNotificationName:@"ChaorticAccountChanged" object:nil];
             if (done) done();
         }];

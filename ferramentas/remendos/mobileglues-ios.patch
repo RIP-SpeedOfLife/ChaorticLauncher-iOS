@@ -1,3 +1,61 @@
+diff --git a/MobileGlues-cpp/gl/drawing.cpp b/MobileGlues-cpp/gl/drawing.cpp
+--- a/MobileGlues-cpp/gl/drawing.cpp
++++ b/MobileGlues-cpp/gl/drawing.cpp
+@@ -286,8 +286,16 @@
+ 
+ } // namespace
+ 
++#ifdef __APPLE__
++#include <cstdio>
++#include <cstdlib>
++static void sim_trace(const char* what, GLsizei count, GLenum type, const void* indices, GLsizei instances, GLint base);
++#endif
+ void glDrawElementsBaseVertex(GLenum mode, GLsizei count, GLenum type, const void* indices, GLint basevertex) {
+     LOG()
++#ifdef __APPLE__
++    sim_trace("base", count, type, indices, 1, basevertex);
++#endif
+     LOG_D("glDrawElementsBaseVertex, mode: %d, count: %d, type: %d, indices: %p, basevertex: %d", mode, count, type,
+           indices, basevertex);
+     prepareForDraw();
+@@ -466,9 +474,37 @@
+     CHECK_GL_ERROR
+ }
+ 
++#ifdef __APPLE__
++// Chaortic: simulator tests only (CHAORTIC_TRACO), what one frame asks to draw
++int mg_sim_presents = 0;
++static void sim_trace(const char* what, GLsizei count, GLenum type, const void* indices, GLsizei instances, GLint base) {
++    static const bool on = getenv("SIMULATOR_DEVICE_NAME") && getenv("CHAORTIC_TRACO");
++    static int lines = 0, frame = -1;
++    if (!on || mg_sim_presents < 400 || mg_sim_presents % 400 != 1) return;
++    if (frame != mg_sim_presents) frame = mg_sim_presents, lines = 0;
++    if (lines++ > 250) return;
++    GLint p = 0, fbo = 0, vbo = 0, ebo = 0, stride = 0, size = 0, bytes = 0;
++    void* at = nullptr;
++    GLES.glGetIntegerv(GL_CURRENT_PROGRAM, &p);
++    GLES.glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fbo);
++    GLES.glGetIntegerv(GL_ELEMENT_ARRAY_BUFFER_BINDING, &ebo);
++    GLES.glGetVertexAttribiv(0, GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING, &vbo);
++    GLES.glGetVertexAttribiv(0, GL_VERTEX_ATTRIB_ARRAY_STRIDE, &stride);
++    GLES.glGetVertexAttribiv(0, GL_VERTEX_ATTRIB_ARRAY_SIZE, &size);
++    GLES.glGetVertexAttribPointerv(0, GL_VERTEX_ATTRIB_ARRAY_POINTER, &at);
++    if (ebo) GLES.glGetBufferParameteriv(GL_ELEMENT_ARRAY_BUFFER, GL_BUFFER_SIZE, &bytes);
++    printf("[traco] %d.%d %s n %d t %x i %p x%d base %d | prog %d fbo %d ebo %d(%d) vbo %d stride %d size %d at %p err %x\n",
++           frame, lines, what, count, type, indices, instances, base, p, fbo, ebo, bytes, vbo, stride, size, at,
++           GLES.glGetError());
++}
++#endif
++
+ void glDrawElementsInstancedBaseVertex(GLenum mode, GLsizei count, GLenum type, const void* indices,
+                                        GLsizei instancecount, GLint basevertex) {
+     LOG()
++#ifdef __APPLE__
++    sim_trace("inst", count, type, indices, instancecount, basevertex);
++#endif
+     LOG_D("glDrawElementsInstancedBaseVertex, mode: %d, count: %d, type: %d, instancecount: %d, basevertex: %d", mode,
+           count, type, instancecount, basevertex)
+     prepareForDraw();
 diff --git a/MobileGlues-cpp/gl/framebuffer.cpp b/MobileGlues-cpp/gl/framebuffer.cpp
 index 320edc1..c230187 100644
 --- a/MobileGlues-cpp/gl/framebuffer.cpp
@@ -55,7 +113,7 @@ index 320edc1..c230187 100644
      LOG()
      mg_fsr_read_scope_t fsr_read;
 +#ifdef __APPLE__
-+    static int presents = 0;
++    extern int mg_sim_presents; int& presents = mg_sim_presents;
 +    const bool look = current_draw_fbo == 0 && getenv("SIMULATOR_DEVICE_NAME") &&
 +                      (++presents == 5 || presents == 60 || presents % 400 == 0);
 +    if (look) {

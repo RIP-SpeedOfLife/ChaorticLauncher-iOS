@@ -59,9 +59,9 @@ static BOOL tooNew(NSString *mc) {
 
 static void explainTooNew(NSString *mc) {
     showDialog([@"Minecraft " stringByAppendingString:mc], CT(
-        @"Esta versão ainda não abre no iPhone e no iPad. Use a 1.21.11 ou mais antiga.",
-        @"This version does not open on iPhone and iPad yet. Use 1.21.11 or older.",
-        @"Esta versión aún no abre en iPhone y iPad. Usa la 1.21.11 o una más antigua."));
+        @"Esta versão ainda não abre no iPhone e no iPad. Use a 1.21.4 ou mais antiga.",
+        @"This version does not open on iPhone and iPad yet. Use 1.21.4 or older.",
+        @"Esta versión aún no abre en iPhone y iPad. Usa la 1.21.4 o una más antigua."));
 }
 
 static NSString *createProfile(NSString *base, NSString *version) {

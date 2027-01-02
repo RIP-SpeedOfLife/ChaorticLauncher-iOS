@@ -14,7 +14,7 @@ static PLProfiles* current;
         @"profiles": @{
             @"(Default)": @{
                 @"name": @"(Default)",
-                @"lastVersionId": @"1.21.11"
+                @"lastVersionId": @"1.21.4"
             }
         },
         @"selectedProfile": @"(Default)"

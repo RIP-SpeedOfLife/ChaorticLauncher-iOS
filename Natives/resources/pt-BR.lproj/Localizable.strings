@@ -150,6 +150,8 @@
 "preference.detail.gyroscope_sensitivity" = "Ajustar a sensibilidade dos controles do giroscópio";
 
 "preference.title.java_home" = "Use Java 17 para o Minecraft < 1.17";
+"preference.title.rust_zip" = "Rust para ler e salvar o mundo";
+"preference.detail.rust_zip" = "Opcional, em qualquer versão. O mundo carrega e salva mais rápido; o FPS quase não muda. O mundo continua normal, então dá para desligar quando quiser.";
 "preference.title.java_args" = "Argumentos JVM";
 "preference.placeholder.java_args" = "Especifique os argumentos...";
 "preference.title.auto_ram" = "RAM automática";

@@ -64,9 +64,10 @@ parado() { # onde o jogo travou: pilhas do Java (vao para o registro) e do resto
 erros="^exit\\(.*called|Game crashed!|^# A fatal error"
 joga() { # versão[:motor gráfico]
   local n=${1//:/-}
-  python3 "$(dirname "$0")/prepara_jogo.py" "$dados/Documents" "$1" || { falhas="$falhas baixar-$n"; return; }
+  python3 "$(dirname "$0")/prepara_jogo.py" "$dados/Documents" "${1%+rust}" || { falhas="$falhas baixar-$n"; return; }
   rm -f "$dados/Documents/latestlog.txt"   # senao le o registro da versao anterior
-  SIMCTL_CHILD_CHAORTIC_JOGAR=1 xcrun simctl launch "$d" "$id"
+  local sem=SIMCTL_CHILD_X; [[ "$1" = *+rust ]] && sem=SIMCTL_CHILD_CHAORTIC_RUST   # versao+rust: com a peca em Rust
+  env $sem=1 SIMCTL_CHILD_CHAORTIC_JOGAR=1 xcrun simctl launch "$d" "$id"
   local r=demorou
   for i in $(seq 60); do
     sleep 4; l="$dados/Documents/latestlog.txt"
@@ -87,6 +88,8 @@ joga() { # versão[:motor gráfico]
 liga iPhone; abre iphone-pt pt-BR; abre iphone-en en-US
 [ "$TELAS" = false ] || for a in 1 2 3 4; do abre "iphone-pt-aba$a" pt-BR $a; done
 for v in "$@"; do joga "$v"; done
+# sem o JIT e sem o StikDebug: o app tem de explicar o que falta
+SIMCTL_CHILD_CHAORTIC_JOGAR=1 SIMCTL_CHILD_CHAORTIC_SEM_JIT=1 xcrun simctl launch "$d" "$id"; sleep 25; guarda sem-jit; xcrun simctl terminate "$d" "$id"
 xcrun simctl shutdown "$d"
 [ "$TELAS" = false ] || { liga iPad; abre ipad-es es; abre ipad-es-aba1 es 1; abre ipad-es-aba4 es 4; }
 cp ~/Library/Logs/DiagnosticReports/*{AngelAura,Metal}* /Library/Logs/DiagnosticReports/*Metal* fotos/ 2>/dev/null

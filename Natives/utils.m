@@ -24,6 +24,7 @@ BOOL getEntitlementValue(NSString *key) {
 }
 
 BOOL isJITEnabled(BOOL checkCSFlags) {
+    if (getenv("CHAORTIC_SEM_JIT") && getenv("SIMULATOR_DEVICE_NAME")) return NO; // teste do aviso de JIT
     if (!checkCSFlags && (getEntitlementValue(@"dynamic-codesigning") || isJailbroken)) {
         return YES;
     }

@@ -38,6 +38,8 @@ jobs:
           java-version: 8
       - name: Tools
         run: bash ferramentas/prepara_mac.sh
+      - name: Rust
+        run: bash ferramentas/faz_rust.sh
       - id: java
         uses: actions/cache/restore@v4
         with:

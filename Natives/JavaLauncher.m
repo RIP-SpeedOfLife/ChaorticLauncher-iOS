@@ -290,6 +290,13 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
         margv[++margc] = [NSString stringWithFormat:@"-Dorg.lwjgl.opengl.libname=%s", glLibName].UTF8String;
     }
 
+    // A nossa peca em Rust (zlib-rs) no lugar do compactador do Java: opcional
+    NSString *rust = [frameworks stringByAppendingPathComponent:@"libchaortic_rust.dylib"];
+    if ((getPrefBool(@"java.rust_zip") || getenv("CHAORTIC_RUST")) && [fm fileExistsAtPath:rust]) {
+        NSLog(@"[JavaLauncher] Rust para ler e salvar o mundo: ligado");
+        margv[++margc] = [NSString stringWithFormat:@"-agentpath:%@", rust].UTF8String;
+    }
+
     NSString *librariesPath = [NSString stringWithFormat:@"%@/libs", NSBundle.mainBundle.bundlePath];
     margv[++margc] = [NSString stringWithFormat:@"-javaagent:%@/patchjna_agent.jar=", librariesPath].UTF8String;
     if(getPrefBool(@"general.cosmetica")) {

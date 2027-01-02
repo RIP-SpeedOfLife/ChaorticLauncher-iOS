@@ -379,15 +379,14 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 - (void)invokeAfterJITEnabled:(void(^)(void))handler {
     localVersionList = remoteVersionList = nil;
     BOOL hasTrollStoreJIT = getEntitlementValue(@"jb.pmap_cs.custom_trust");
-    BOOL isLiveContainer = getenv("LC_HOME_PATH") != NULL;
+    NSURL *enabler; // quem liga o JIT
 
     if (isJITEnabled(false)) {
         [ALTServerManager.sharedManager stopDiscovering];
         handler();
         return;
     } else if (hasTrollStoreJIT) {
-        NSURL *jitURL = [NSURL URLWithString:[NSString stringWithFormat:@"apple-magnifier://enable-jit?bundle-id=%@", NSBundle.mainBundle.bundleIdentifier]];
-        [UIApplication.sharedApplication openURL:jitURL options:@{} completionHandler:nil];
+        enabler = [NSURL URLWithString:[NSString stringWithFormat:@"apple-magnifier://enable-jit?bundle-id=%@", NSBundle.mainBundle.bundleIdentifier]];
         // Do not return, wait for TrollStore to enable JIT and jump back
     } else if (getPrefBool(@"debug.debug_skip_wait_jit")) {
         NSLog(@"Debug option skipped waiting for JIT. Java might not work.");
@@ -399,10 +398,10 @@ static void *ProgressObserverContext = &ProgressObserverContext;
             NSData *scriptData = [NSData dataWithContentsOfFile:[NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"UniversalJIT26.js"]];
             scriptDataString = [@"&script-data=" stringByAppendingString:[scriptData base64EncodedStringWithOptions:0]];
         }
-        [UIApplication.sharedApplication openURL:[NSURL URLWithString:[NSString stringWithFormat:@"stikjit://enable-jit?bundle-id=%@&pid=%d%@", NSBundle.mainBundle.bundleIdentifier, getpid(), scriptDataString]] options:@{} completionHandler:nil];
+        enabler = [NSURL URLWithString:[NSString stringWithFormat:@"stikjit://enable-jit?bundle-id=%@&pid=%d%@", NSBundle.mainBundle.bundleIdentifier, getpid(), scriptDataString]];
     } else {
         // Assuming 16.7-17.3.1. SideStore still lacks this URL scheme at the time of writing, so it only jumps to SideStore.
-        [UIApplication.sharedApplication openURL:[NSURL URLWithString:[NSString stringWithFormat:@"sidestore://sidejit-enable?pid=%d", getpid()]] options:@{} completionHandler:nil];
+        enabler = [NSURL URLWithString:[NSString stringWithFormat:@"sidestore://sidejit-enable?pid=%d", getpid()]];
     }
 
     self.progressText.text = localize(@"launcher.wait_jit.title", nil);
@@ -410,23 +409,54 @@ static void *ProgressObserverContext = &ProgressObserverContext;
     UIAlertController* alert = [UIAlertController alertControllerWithTitle:localize(@"launcher.wait_jit.title", nil)
         message:hasTrollStoreJIT ? localize(@"launcher.wait_jit_trollstore.message", nil) : localize(@"launcher.wait_jit.message", nil)
         preferredStyle:UIAlertControllerStyleAlert];
-/* TODO:
-    UIAlertAction *cancel = [UIAlertAction actionWithTitle:localize(@"Cancel", nil) style:UIAlertActionStyleCancel handler:^{
-        
-    }];
-    [alert addAction:cancel];
-*/
+    __block BOOL canceled = NO;
+    [alert addAction:[UIAlertAction actionWithTitle:CT(@"Cancelar", @"Cancel", @"Cancelar") style:UIAlertActionStyleCancel handler:^(UIAlertAction *a) {
+        canceled = YES;
+        self.progressText.text = nil;
+    }]];
     [self presentViewController:alert animated:YES completion:nil];
+    [UIApplication.sharedApplication openURL:enabler options:@{} completionHandler:^(BOOL opened) {
+        if (opened || hasTrollStoreJIT) return;
+        // ninguem atendeu: o app que liga o JIT nao esta instalado. Espera o aviso acabar de aparecer para trocar por outro
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+            if (canceled) return;
+            canceled = YES;
+            self.progressText.text = nil;
+            [alert dismissViewControllerAnimated:YES completion:^{ [self offerJITApp:handler]; }];
+        });
+    }];
 
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        while (!isJITEnabled(false)) {
+        while (!canceled && !isJITEnabled(false)) {
             // Perform check for every 200ms
             usleep(1000*200);
         }
         dispatch_async(dispatch_get_main_queue(), ^{
+            if (canceled) return;
+            canceled = YES;
             [alert dismissViewControllerAnimated:YES completion:handler];
         });
     });
+}
+
+- (void)offerJITApp:(void(^)(void))handler {
+    BOOL stik = NO;
+    if (@available(iOS 17.4, *)) stik = YES;
+    NSString *name = stik ? @"StikDebug" : @"SideStore";
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:CT(@"Falta o %@", @"%@ is missing", @"Falta %@"), name]
+        message:[NSString stringWithFormat:CT(
+            @"O Java só roda com o JIT, e a Apple só deixa outro app ligar isso. Instale e prepare o %@ uma vez. Depois, o Chaortic chama ele sozinho quando você tocar em Jogar.",
+            @"Java only runs with JIT, and Apple only lets another app turn it on. Install and set up %@ once. After that, Chaortic calls it by itself when you tap Play.",
+            @"Java solo funciona con JIT, y Apple solo deja que otra app lo active. Instala y prepara %@ una vez. Después, Chaortic lo llama solo cuando tocas Jugar."), name]
+        preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:CT(@"Baixar o %@", @"Get %@", @"Descargar %@"), name] style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [UIApplication.sharedApplication openURL:[NSURL URLWithString:stik ? @"https://github.com/StikDebug/StikDebug#download" : @"https://sidestore.io"] options:@{} completionHandler:nil];
+    }]];
+    [alert addAction:[UIAlertAction actionWithTitle:CT(@"Tentar de novo", @"Try again", @"Reintentar") style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [self invokeAfterJITEnabled:handler];
+    }]];
+    [alert addAction:[UIAlertAction actionWithTitle:CT(@"Cancelar", @"Cancel", @"Cancelar") style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
 }
 
 #pragma mark - UIPopoverPresentationControllerDelegate

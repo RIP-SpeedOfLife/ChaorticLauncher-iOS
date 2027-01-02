@@ -29,3 +29,27 @@ diff --git a/MobileGlues-cpp/gl/getter.cpp b/MobileGlues-cpp/gl/getter.cpp
      case GL_CONTEXT_PROFILE_MASK:
          (*params) = GL_CONTEXT_CORE_PROFILE_BIT;
          break;
+diff --git a/MobileGlues-cpp/gl/gl_native.cpp b/MobileGlues-cpp/gl/gl_native.cpp
+--- a/MobileGlues-cpp/gl/gl_native.cpp
++++ b/MobileGlues-cpp/gl/gl_native.cpp
+@@ -226,7 +226,20 @@
+ NATIVE_FUNCTION_HEAD(GLsync, glFenceSync, GLenum condition, GLbitfield flags) NATIVE_FUNCTION_END(GLsync, glFenceSync, condition,flags)
+ NATIVE_FUNCTION_HEAD(GLboolean, glIsSync, GLsync sync) NATIVE_FUNCTION_END(GLboolean, glIsSync, sync)
+ NATIVE_FUNCTION_HEAD(void, glDeleteSync, GLsync sync) NATIVE_FUNCTION_END_NO_RETURN(void, glDeleteSync, sync)
++#ifdef __APPLE__
++// Chaortic: Minecraft 1.21.6+ waits without GL_SYNC_FLUSH_COMMANDS_BIT and without a time limit. ANGLE's Metal
++// backend then waits for commands it has not sent yet, and the game freezes on a black screen.
++NATIVE_FUNCTION_HEAD(GLenum, glClientWaitSync, GLsync sync, GLbitfield flags, GLuint64 timeout)
++    const GLuint64 limit = 2000000000;
++    const GLenum ret = GLES.glClientWaitSync(sync, flags | GL_SYNC_FLUSH_COMMANDS_BIT, timeout < limit ? timeout : limit);
++    static int late = 0;
++    if (ret == GL_TIMEOUT_EXPIRED && timeout > limit && late++ < 5)
++        printf("[MobileGlues] the GPU did not finish in 2 s, going on without waiting\n");
++    return ret;
++}
++#else
+ NATIVE_FUNCTION_HEAD(GLenum, glClientWaitSync, GLsync sync, GLbitfield flags, GLuint64 timeout) NATIVE_FUNCTION_END(GLenum, glClientWaitSync, sync,flags,timeout)
++#endif
+ NATIVE_FUNCTION_HEAD(void, glWaitSync, GLsync sync, GLbitfield flags, GLuint64 timeout) NATIVE_FUNCTION_END_NO_RETURN(void, glWaitSync, sync,flags,timeout)
+ // NATIVE_FUNCTION_HEAD(void, glGetInteger64v, GLenum pname, GLint64 *data) NATIVE_FUNCTION_END_NO_RETURN(void, glGetInteger64v, pname,data)   // moved to gl/enable.cpp so it agrees with glIsEnabled
+ NATIVE_FUNCTION_HEAD(void, glGetSynciv, GLsync sync, GLenum pname, GLsizei bufSize, GLsizei *length, GLint *values) NATIVE_FUNCTION_END_NO_RETURN(void, glGetSynciv, sync,pname,bufSize,length,values)

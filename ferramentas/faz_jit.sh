@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")/.."
 raiz=$PWD commit=a9ccad90c7a8cb547f77ff338890e6633a65ac43
 t=/tmp/stikjit; rm -rf $t; mkdir $t; cd $t
-git init -q; git fetch -q --depth 1 https://github.com/StikDebug/StikJIT $commit; git checkout -q FETCH_HEAD
+git init -q; for n in 1 2 3 4 5; do git fetch -q --depth 1 https://github.com/StikDebug/StikJIT $commit && break; [ $n = 5 ] && exit 1; sleep $((n * 15)); done; git checkout -q FETCH_HEAD
 # Com a memoria estendida do iPhone os enderecos passam de 9 digitos: usa 12
 python3 - <<'P'
 p = "Sources/ScriptRunner.swift"; s = open(p).read()

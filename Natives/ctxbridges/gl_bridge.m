@@ -44,10 +44,22 @@ void dlsym_EGL() {
 // Tem de vir antes de carregar o tradutor: o MobileGlues ja liga o EGL ao ser carregado.
 void gl_simulator_gpu() {
     static BOOL done = NO;
-    if (done || !getenv("SIMULATOR_DEVICE_NAME")) return;
+    if (done) return;
     done = YES;
     id (*create)(void) = dlsym(RTLD_DEFAULT, "MTLCreateSystemDefaultDevice");
     id device = create ? create() : nil;
+    // Em qualquer aparelho: da 1.21.6 em diante ha desenhos cuja lista de buffers tem tamanho 0. O ANGLE pede
+    // um buffer de 0 bytes, recebe nil e para de desenhar (no simulador, o jogo fecha). Da a ele um minimo.
+    Method buf = class_getInstanceMethod([device class], @selector(newBufferWithLength:options:));
+    if (buf) {
+        id (*make)(id, SEL, NSUInteger, NSUInteger) __attribute__((ns_returns_retained)) = (void *)method_getImplementation(buf);
+        method_setImplementation(buf, imp_implementationWithBlock(^id(id self, NSUInteger size, NSUInteger options) __attribute__((ns_returns_retained)) {
+            static BOOL said;
+            if (!size && !said) { said = YES; NSLog(@"[GL] buffer de 0 bytes: usando 256"); }
+            return make(self, @selector(newBufferWithLength:options:), size ?: 256, options);
+        }));
+    }
+    if (!getenv("SIMULATOR_DEVICE_NAME")) return;
     Method m = class_getInstanceMethod([device class], @selector(supportsFamily:));
     if (!m) return;
     BOOL (*orig)(id, SEL, NSInteger) = (void *)method_getImplementation(m);
@@ -61,20 +73,11 @@ void gl_simulator_gpu() {
     // Com todas do tamanho de um multiplo de 256, uma depois da outra, todas comecam certo.
     Method len = class_getInstanceMethod(objc_getClass("MTLSimArgumentEncoder"), @selector(encodedLength));
     NSLog(@"[Simulator] MTLSimArgumentEncoder %s", len ? "ok" : "nao achei");
+    static NSUInteger (*realLength)(id, SEL);
     if (len) {
-        NSUInteger (*real)(id, SEL) = (void *)method_getImplementation(len);
+        NSUInteger (*real)(id, SEL) = realLength = (void *)method_getImplementation(len);
         method_setImplementation(len, imp_implementationWithBlock(^NSUInteger(id self) {
-            return (real(self, @selector(encodedLength)) + 255) & ~(NSUInteger)255;
-        }));
-    }
-    Method buf = class_getInstanceMethod([device class], @selector(newBufferWithLength:options:));
-    if (buf) {
-        id (*make)(id, SEL, NSUInteger, NSUInteger) __attribute__((ns_returns_retained)) = (void *)method_getImplementation(buf);
-        method_setImplementation(buf, imp_implementationWithBlock(^id(id self, NSUInteger size, NSUInteger options) __attribute__((ns_returns_retained)) {
-            id b = make(self, @selector(newBufferWithLength:options:), size, options);
-            static int said;
-            if (!b && said++ < 3) NSLog(@"[Simulator] sem buffer de %lu bytes, opcoes %lu\n%@", (unsigned long)size, (unsigned long)options, NSThread.callStackSymbols);
-            return b;
+            return MAX(256, (real(self, @selector(encodedLength)) + 255) & ~(NSUInteger)255);
         }));
     }
 
@@ -93,6 +96,11 @@ void gl_simulator_gpu() {
             if ((!b || offset % 256 || offset >= b.length) && said++ < 20)
                 NSLog(@"[Simulator] lista: buffer %lu de %lu bytes, comeco %lu", (unsigned long)index, (unsigned long)b.length, (unsigned long)offset);
             if (!b) return;
+            if (realLength && !realLength(self, @selector(encodedLength))) { // lista sem lugar nenhum: nada a guardar
+                static int empty;
+                if (empty++ < 20) NSLog(@"[Simulator] lista de tamanho 0: buffer %lu de %lu bytes, %@", (unsigned long)index, (unsigned long)b.length, [self label]);
+                if (!getenv("CHAORTIC_LISTA")) return;
+            }
             if (offset >= b.length) offset = 0;
             if (offset % 256 && b.contents) {
                 NSUInteger size = MIN(b.length - offset, 65536);

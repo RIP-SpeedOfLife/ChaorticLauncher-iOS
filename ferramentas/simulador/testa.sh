@@ -91,8 +91,9 @@ joga() { # versão[:motor gráfico]
   local sem=SIMCTL_CHILD_X; [[ "$1" = *+rust ]] && sem=SIMCTL_CHILD_CHAORTIC_RUST   # versao+rust: com a peca em Rust
   # versao+gl: a LWJGL conta no registro quais funcoes graficas faltam
   local gl=SIMCTL_CHILD_Y=1; [[ "$1" = *+gl ]] && gl="SIMCTL_CHILD_JAVA_TOOL_OPTIONS=-Dorg.lwjgl.util.Debug=true"
-  local tr=SIMCTL_CHILD_Z=1; [[ "$1" = *+traco ]] && tr=SIMCTL_CHILD_CHAORTIC_TRACO=1   # versao+traco: cada desenho de um quadro
-  env "$gl" $tr $sem=1 SIMCTL_CHILD_CHAORTIC_JOGAR=1 xcrun simctl launch "$d" "$id"
+  local tr=SIMCTL_CHILD_Z=1; [[ "$1" = *+traco* ]] && tr=SIMCTL_CHILD_CHAORTIC_TRACO=1   # versao+traco: cada desenho de um quadro
+  local co=SIMCTL_CHILD_W=1; [[ "$1" = *+copia ]] && co=SIMCTL_CHILD_CHAORTIC_COPIA=1   # copia de memoria pelo processador
+  env "$gl" $tr $co $sem=1 SIMCTL_CHILD_CHAORTIC_JOGAR=1 xcrun simctl launch "$d" "$id"
   local r=demorou
   for i in $(seq 60); do
     sleep 4; l="$dados/Documents/latestlog.txt"

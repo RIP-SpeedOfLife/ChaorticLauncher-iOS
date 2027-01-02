@@ -5,6 +5,9 @@
 #import "ChaorticUI.h"
 #import "utils.h"
 #include <arpa/inet.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <sys/select.h>
 #include <dlfcn.h>
 #include <ifaddrs.h>
 
@@ -43,7 +46,7 @@ BOOL chJITPaired(void) {
     return [NSFileManager.defaultManager fileExistsAtPath:pairingPath()];
 }
 
-static BOOL vpnOn(void) { // a LocalDevVPN cria uma rede 10.7.0.x dentro do aparelho
+static BOOL vpnOn(void) { // a LocalDevVPN (fora da App Store desde dezembro de 2026) cria uma rede 10.7.0.x dentro do aparelho
     struct ifaddrs *list, *i;
     BOOL on = NO;
     if (getifaddrs(&list)) return NO;
@@ -52,6 +55,32 @@ static BOOL vpnOn(void) { // a LocalDevVPN cria uma rede 10.7.0.x dentro do apar
             on = (ntohl(((struct sockaddr_in *)i->ifa_addr)->sin_addr.s_addr) >> 8) == 0x0a0700;
     freeifaddrs(list);
     return on;
+}
+
+// Outras VPNs (Clash Mi) usam outro endereco: o que vale e o servico do proprio aparelho responder por 10.7.0.1
+static void reach(void (^done)(BOOL on)) {
+    if (vpnOn()) return done(YES);
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        struct sockaddr_in to = {.sin_len = sizeof to, .sin_family = AF_INET, .sin_port = htons(49152)};
+        inet_pton(AF_INET, "10.7.0.1", &to.sin_addr);
+        BOOL on = NO;
+        int s = socket(AF_INET, SOCK_STREAM, 0);
+        if (s >= 0 && s < FD_SETSIZE) {
+            fcntl(s, F_SETFL, O_NONBLOCK);
+            on = !connect(s, (struct sockaddr *)&to, sizeof to);
+            if (!on && errno == EINPROGRESS) {
+                fd_set set;
+                FD_ZERO(&set);
+                FD_SET(s, &set);
+                struct timeval limit = {.tv_sec = 2};
+                int error = 1;
+                socklen_t size = sizeof error;
+                on = select(s + 1, NULL, &set, NULL, &limit) > 0 && !getsockopt(s, SOL_SOCKET, SO_ERROR, &error, &size) && !error;
+            }
+        }
+        if (s >= 0) close(s);
+        dispatch_async(dispatch_get_main_queue(), ^{ done(on); });
+    });
 }
 
 @interface ChaorticJIT : NSObject <UIDocumentPickerDelegate>
@@ -118,7 +147,7 @@ static void showPin(const char *pin, void *context) {
     if (self27) [ways addObject:[self button:CT(@"Parear neste aparelho", @"Pair on this device", @"Vincular en este dispositivo") does:^{ [self pair]; }]];
     [ways addObject:[self button:CT(@"Escolher o arquivo de pareamento", @"Choose the pairing file", @"Elegir el archivo de vinculación") does:^{ [self pick]; }]];
     [ways addObject:[self button:CT(@"Como fazer", @"How to do it", @"Cómo hacerlo") does:^{
-        [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://github.com/StikDebug/StikDebug/blob/main/PAIRING.md"] options:@{} completionHandler:nil];
+        [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://rip-speedoflife.github.io/ChaorticLauncher/ios-jit.html"] options:@{} completionHandler:nil];
         [self stop];
     }]];
     NSString *text = self27 ? CT(@"O Java precisa do JIT. Prepare uma vez e, depois, ele liga sozinho quando você tocar em Jogar.",
@@ -213,38 +242,66 @@ static void showPin(const char *pin, void *context) {
 #pragma mark - Toda vez
 
 - (void)connect {
-    if (vpnOn()) return [self enable];
-    [self say:CT(@"Ligando o JIT", @"Turning JIT on", @"Activando el JIT") text:CT(@"Ligando a LocalDevVPN...", @"Turning LocalDevVPN on...", @"Activando LocalDevVPN...") actions:@[]];
+    [self connect:NO];
+}
+
+- (void)connect:(BOOL)asked { // asked: a pessoa acabou de dizer que ligou a VPN
+    [self say:CT(@"Ligando o JIT", @"Turning JIT on", @"Activando el JIT") text:CT(@"Procurando a VPN...", @"Looking for the VPN...", @"Buscando la VPN...") actions:@[]];
     NSUInteger turn = self.turn;
-    [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"localdevvpn://enable?scheme=chaortic"] options:@{} completionHandler:^(BOOL opened) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-            if (self.turn != turn) return;
-            if (!opened) return [self askVPN];
-            __block int left = 60; // 30 segundos com o app na frente
-            [NSTimer scheduledTimerWithTimeInterval:0.5 repeats:YES block:^(NSTimer *timer) {
-                if (self.turn != turn) return [timer invalidate];
-                if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
-                BOOL on = vpnOn();
-                if (!on && left-- > 0) return;
-                [timer invalidate];
-                on ? [self enable] : [self failed:CT(@"A LocalDevVPN não ligou.", @"LocalDevVPN did not turn on.", @"LocalDevVPN no se activó.")];
-            }];
-        });
+    reach(^(BOOL on) {
+        if (self.turn != turn) return;
+        if (on) return [self enable];
+        if (asked) return [self askVPN:CT(@"A VPN ainda não está ligada.", @"The VPN is not on yet.", @"La VPN todavía no está activada.")];
+        // quem ja tinha a LocalDevVPN continua com ela: liga e volta sozinha
+        [self open:@"localdevvpn://enable?scheme=chaortic" otherwise:^{
+            if (![NSUserDefaults.standardUserDefaults boolForKey:@"chaortic.vpn"]) return [self askVPN:nil];
+            [self open:@"clashmi://connect" otherwise:^{ [self askVPN:nil]; }];
+        }];
+    });
+}
+
+- (void)open:(NSString *)vpn otherwise:(dispatch_block_t)missing {
+    NSUInteger turn = self.turn;
+    [UIApplication.sharedApplication openURL:[NSURL URLWithString:vpn] options:@{} completionHandler:^(BOOL opened) {
+        if (self.turn != turn) return;
+        opened ? [self waitVPN:20 turn:turn] : missing();
     }];
 }
 
-- (void)askVPN {
-    [self say:CT(@"Falta a LocalDevVPN", @"LocalDevVPN is missing", @"Falta LocalDevVPN")
-        text:CT(@"É um app grátis da App Store que deixa o iPhone falar com ele mesmo. Instale uma vez; depois o Chaortic liga ela sozinho.",
-            @"It's a free App Store app that lets the device talk to itself. Install it once; after that, Chaortic turns it on by itself.",
-            @"Es una app gratis de la App Store que deja al dispositivo hablar consigo mismo. Instálala una vez; después Chaortic la activa solo.")
-        actions:@[[self button:CT(@"Abrir a App Store", @"Open the App Store", @"Abrir la App Store") does:^{
-            [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://apps.apple.com/app/localdevvpn/id6755608044"] options:@{} completionHandler:nil];
-            [self stop];
-        }]]];
+- (void)waitVPN:(int)left turn:(NSUInteger)turn { // so conta o tempo com o app na frente
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (self.turn != turn) return;
+        if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return [self waitVPN:left turn:turn];
+        reach(^(BOOL on) {
+            if (self.turn != turn) return;
+            if (on) [self enable];
+            else if (left > 0) [self waitVPN:left - 1 turn:turn];
+            else [self failed:CT(@"A VPN não ligou.", @"The VPN did not turn on.", @"La VPN no se activó.")];
+        });
+    });
+}
+
+- (void)askVPN:(NSString *)problem {
+    NSURL *store = [NSURL URLWithString:@"https://apps.apple.com/app/clash-mi/id6744321968"];
+    NSURL *profile = [NSURL URLWithString:@"clashmi://install-config?url=https%3A%2F%2Frip-speedoflife.github.io%2FChaorticLauncher%2Fvpn%2FChaortic.yaml&name=Chaortic.yaml"];
+    NSString *text = CT(@"O JIT precisa de uma VPN que só liga o aparelho a ele mesmo. Prepare uma vez:\n\n1. Baixe o Clash Mi.\n2. Adicione o perfil Chaortic.\n3. No Clash Mi, escolha Chaortic.yaml e ligue. Depois volte aqui.",
+        @"JIT needs a VPN that only connects the device to itself. Set it up once:\n\n1. Get Clash Mi.\n2. Add the Chaortic profile.\n3. In Clash Mi, select Chaortic.yaml and turn it on. Then come back here.",
+        @"El JIT necesita una VPN que solo conecta el dispositivo consigo mismo. Prepárala una vez:\n\n1. Descarga Clash Mi.\n2. Agrega el perfil Chaortic.\n3. En Clash Mi, elige Chaortic.yaml y actívala. Después vuelve aquí.");
+    [self say:CT(@"Falta a VPN", @"VPN needed", @"Falta la VPN") text:problem ? [NSString stringWithFormat:@"%@\n\n%@", problem, text] : text actions:@[
+        [self button:CT(@"1. Baixar o Clash Mi (grátis)", @"1. Get Clash Mi (free)", @"1. Descargar Clash Mi (gratis)") does:^{
+            [UIApplication.sharedApplication openURL:store options:@{} completionHandler:nil];
+            [self askVPN:nil]; // continua aqui quando a pessoa voltar
+        }],
+        [self button:CT(@"2. Adicionar o perfil", @"2. Add the profile", @"2. Agregar el perfil") does:^{
+            [UIApplication.sharedApplication openURL:profile options:@{} completionHandler:^(BOOL opened) {
+                [self askVPN:opened ? nil : CT(@"Baixe o Clash Mi primeiro.", @"Get Clash Mi first.", @"Descarga Clash Mi primero.")];
+            }];
+        }],
+        [self button:CT(@"3. Já liguei", @"3. It's on", @"3. Ya está activada") does:^{ [self connect:YES]; }]]];
 }
 
 - (void)enable {
+    [NSUserDefaults.standardUserDefaults setBool:YES forKey:@"chaortic.vpn"];
     [self say:CT(@"Ligando o JIT", @"Turning JIT on", @"Activando el JIT")
         text:CT(@"Na primeira vez depois de reiniciar o aparelho pode demorar um pouco.", @"The first time after a restart may take a little longer.",
             @"La primera vez después de reiniciar puede tardar un poco.") actions:@[]];
@@ -284,8 +341,8 @@ static void showPin(const char *pin, void *context) {
         BOOL on = isJITEnabled(false);
         if (!on && left-- > 0) return;
         [timer invalidate];
-        on ? [self finish] : [self failed:CT(@"Demorou demais. Confira a internet e a LocalDevVPN.", @"It took too long. Check the internet and LocalDevVPN.",
-            @"Tardó demasiado. Revisa internet y LocalDevVPN.")];
+        on ? [self finish] : [self failed:CT(@"Demorou demais. Confira a internet e a VPN.", @"It took too long. Check the internet and the VPN.",
+            @"Tardó demasiado. Revisa internet y la VPN.")];
     }];
 }
 
@@ -293,7 +350,8 @@ static void showPin(const char *pin, void *context) {
     NSLog(@"[JIT] %@", text);
     [self say:CT(@"O JIT não ligou", @"JIT did not turn on", @"El JIT no se activó") text:text actions:@[
         [self button:CT(@"Tentar de novo", @"Try again", @"Reintentar") does:^{ [self connect]; }],
-        [self button:CT(@"Parear de novo", @"Pair again", @"Vincular de nuevo") does:^{ [self setup:nil]; }]]];
+        [self button:CT(@"Parear de novo", @"Pair again", @"Vincular de nuevo") does:^{ [self setup:nil]; }],
+        [self button:CT(@"Preparar a VPN", @"Set up the VPN", @"Preparar la VPN") does:^{ [self askVPN:nil]; }]]];
 }
 @end
 

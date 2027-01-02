@@ -223,9 +223,32 @@ BOOL convertLayoutIfNecessary(NSMutableDictionary* dict) {
     return YES;
 }
 
+// Com o aparelho em pe, o Inventory ficava debaixo do More e os dois cliques se cobriam.
+// Quem ja tem o arquivo padrao recebe as posicoes novas; botao que a pessoa moveu fica onde esta.
+static void fixOverlappingButtons(NSString *path) {
+    NSData *data = [NSData dataWithContentsOfFile:path];
+    NSMutableDictionary *dict = data ? [NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:nil] : nil;
+    if (![dict isKindOfClass:NSMutableDictionary.class] || ![dict[@"mControlDataList"] isKindOfClass:NSArray.class]) return;
+    BOOL changed = NO;
+    for (NSMutableDictionary *button in dict[@"mControlDataList"]) {
+        if (![button isKindOfClass:NSMutableDictionary.class]) continue;
+        if ([button[@"dynamicX"] isEqual:@"0.7756397 * ${screen_width} - ${width}"]) {
+            button[@"dynamicX"] = @"0.8756154 * ${screen_width} - ${width} - ${width} - ${margin}";
+            changed = YES;
+        } else if ([button[@"name"] isEqual:@"Inventory"] && [button[@"dynamicY"] isEqual:@"0.0 * ${screen_height}"] && [button[@"dynamicX"] isEqual:
+            @"1.0 * ${screen_width} - (px(69.6) / 100.0 * ${preferred_scale}) - (px(104.8) / 100.0 * ${preferred_scale}) - ${margin} + (px(104.8) / 100.0 * ${preferred_scale}) + ${margin} - (px(104.8) / 100.0 * ${preferred_scale}) - ${margin} + (px(104.8) / 100.0 * ${preferred_scale}) + ${margin} - (px(104.8) / 100.0 * ${preferred_scale}) - ${margin} - (px(104.8) / 100.0 * ${preferred_scale}) - ${margin} + (px(104.8) / 100.0 * ${preferred_scale}) + ${margin} - (px(104.8) / 100.0 * ${preferred_scale}) - ${margin} - ${width} - ${margin}"]) {
+            button[@"dynamicX"] = @"${screen_width} - ${width}";
+            button[@"dynamicY"] = @"${height} + ${margin}";
+            changed = YES;
+        }
+    }
+    if (changed) [[NSJSONSerialization dataWithJSONObject:dict options:NSJSONWritingPrettyPrinted error:nil] writeToFile:path atomically:YES];
+}
+
 void generateAndSaveDefaultControl() {
     NSString *defaultPath = [NSString stringWithFormat:@"%s/controlmap/default.json", getenv("AME_HOME")];
     if ([NSFileManager.defaultManager fileExistsAtPath:defaultPath]) {
+        fixOverlappingButtons(defaultPath);
         return;
     }
 
@@ -262,7 +285,7 @@ void generateAndSaveDefaultControl() {
     )];
     [dict[@"mControlDataList"] addObject:createDefaultControlButton(@"Left\nClick",
         (int[]){SPECIALBTN_MOUSEPRI,0,0,0},
-        @"0.7756397 * ${screen_width} - ${width}",
+        @"0.8756154 * ${screen_width} - ${width} - ${width} - ${margin}",
         @"0.8224885 * ${screen_height} - ${height}",
         69.6, 69.6, NO, YES, YES, YES, 0
     )];
@@ -292,8 +315,8 @@ void generateAndSaveDefaultControl() {
     )];
     [dict[@"mControlDataList"] addObject:createDefaultControlButton(@"Inventory",
         (int[]){GLFW_KEY_E,0,0,0},
-        @"1.0 * ${screen_width} - (px(69.6) / 100.0 * ${preferred_scale}) - (px(104.8) / 100.0 * ${preferred_scale}) - ${margin} + (px(104.8) / 100.0 * ${preferred_scale}) + ${margin} - (px(104.8) / 100.0 * ${preferred_scale}) - ${margin} + (px(104.8) / 100.0 * ${preferred_scale}) + ${margin} - (px(104.8) / 100.0 * ${preferred_scale}) - ${margin} - (px(104.8) / 100.0 * ${preferred_scale}) - ${margin} + (px(104.8) / 100.0 * ${preferred_scale}) + ${margin} - (px(104.8) / 100.0 * ${preferred_scale}) - ${margin} - ${width} - ${margin}",
-        @"0.0 * ${screen_height}",
+        @"${screen_width} - ${width}",
+        @"${height} + ${margin}",
         100.0, 40.0, NO, NO, YES, NO, 0
     )];
     [dict[@"mControlDataList"] addObject:createDefaultControlButton(@"Exit\nMenu",

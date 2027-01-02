@@ -154,6 +154,8 @@
 "preference.detail.slideable_hotbar" = "Desliza en la barra de objetos como la rueda del ratón.";
 
 "preference.title.java_home" = "Usar Java 17 para Minecraft < 1.17";
+"preference.title.update_notice" = "Avisar de versiones nuevas";
+"preference.detail.update_notice" = "Muestra un aviso en la pantalla de inicio. Actualizar siempre es opcional.";
 "preference.title.rust_zip" = "Rust para cargar y guardar el mundo";
 "preference.detail.rust_zip" = "Opcional, en cualquier versión. El mundo carga y guarda más rápido; los FPS casi no cambian. El mundo sigue normal y puedes desactivarlo cuando quieras.";
 "preference.title.java_args" = "JRE Argumentos de lanzamiento";

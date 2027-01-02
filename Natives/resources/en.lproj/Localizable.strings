@@ -244,6 +244,8 @@
 "preference.manage_runtime.footer.java17" = "This is the default version for Minecraft 1.17 and newer.";
 "preference.manage_runtime.header.invalid" = "Invalid runtimes";
 
+"preference.title.update_notice" = "Tell me about new versions";
+"preference.detail.update_notice" = "Shows a notice on the home screen. Updating is always optional.";
 "preference.title.rust_zip" = "Rust for loading and saving worlds";
 "preference.detail.rust_zip" = "Optional, for any version. Worlds load and save faster; FPS barely changes. Worlds stay normal, so you can turn it off anytime.";
 "preference.title.java_args" = "JVM Launch arguments";

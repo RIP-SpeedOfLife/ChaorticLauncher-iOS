@@ -3,6 +3,7 @@
 #import "authenticator/BaseAuthenticator.h"
 #import "installer/modpack/ModpackAPI.h"
 #import "AFNetworking.h"
+#import "ChaorticUI.h"
 #import "LauncherNavigationController.h"
 #import "LauncherPreferences.h"
 #import "MinecraftResourceDownloadTask.h"
@@ -312,14 +313,27 @@
     [self finishDownloadWithErrorString:errorStr];
 }
 
+// Playing offline with a nickname also counts when an account that owns the game is saved on this device
+static BOOL ownerOnThisDevice(void) {
+    NSString *dir = [NSString stringWithFormat:@"%s/accounts", getenv("AME_HOME")];
+    for (NSString *file in [NSFileManager.defaultManager contentsOfDirectoryAtPath:dir error:nil]) {
+        if (![file.pathExtension isEqualToString:@"json"] || [file hasPrefix:@"Demo."]) continue;
+        if (parseJSONFromFile([dir stringByAppendingPathComponent:file])[@"xboxGamertag"]) return YES;
+    }
+    return NO;
+}
+
 // Check if the account has permission to download
 - (BOOL)checkAccessWithDialog:(BOOL)show {
     // for now
-    BOOL accessible = [BaseAuthenticator.current.authData[@"username"] hasPrefix:@"Demo."] || BaseAuthenticator.current.authData[@"xboxGamertag"] != nil;
+    BOOL accessible = [BaseAuthenticator.current.authData[@"username"] hasPrefix:@"Demo."] || BaseAuthenticator.current.authData[@"xboxGamertag"] != nil || ownerOnThisDevice();
     if (!accessible) {
         [self.progress cancel];
         if (show) {
-            [self finishDownloadWithErrorString:@"Minecraft can't be legally installed when logged in with a local account. Please switch to an online account to continue."];
+            [self finishDownloadWithErrorString:CT(
+                @"Esta versão ainda não foi baixada. Para baixar, entre uma vez com a conta Microsoft que tem o Minecraft Java. Depois, dá para baixar e jogar só com o nick, sem internet.",
+                @"This version has not been downloaded yet. To download it, sign in once with the Microsoft account that owns Minecraft Java. After that you can download and play with just a nickname, and play without internet.",
+                @"Esta versión aún no se ha descargado. Para descargarla, entra una vez con la cuenta de Microsoft que tiene Minecraft Java. Después podrás descargar y jugar solo con el nick, y jugar sin internet.")];
         }
     }
     return accessible;

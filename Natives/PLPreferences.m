@@ -15,6 +15,7 @@
         @"general": @{
             @"check_sha": @YES,
             @"cosmetica": @NO,
+            @"update_notice": @YES,
             @"debug_logging": @(!CONFIG_RELEASE),
         }.mutableCopy,
         @"video": @{ // Video & Audio
@@ -98,6 +99,7 @@
         }.mutableCopy;
         // TODO: isolate this or add account picker into profile editor(?)
         defaults[@"internal"][@"selected_account"] = @"";
+        defaults[@"internal"][@"update_skip"] = @"";
     }
 
     return defaults;

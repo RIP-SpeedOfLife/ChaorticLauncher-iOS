@@ -62,6 +62,11 @@
               @"type": self.typeSwitch,
               @"enableCondition": whenNotInGame
             },
+            @{@"key": @"update_notice",
+              @"hasDetail": @YES,
+              @"icon": @"bell",
+              @"type": self.typeSwitch
+            },
             @{@"key": @"cosmetica",
               @"hasDetail": @YES,
               @"icon": @"eyeglasses",

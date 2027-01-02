@@ -206,11 +206,65 @@ static UIButton *instanceButton(ChaorticPage *page) {
 @interface ChaorticHomeViewController : ChaorticPage
 @end
 
+#define CH_SITE @"https://rip-speedoflife.github.io/ChaorticLauncher/"
+static NSString *newVersion; // a que saiu depois desta, se houver
+
+static NSString *myVersion(void) {
+    return NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"];
+}
+
+// So avisa, uma vez por abertura: quem baixa e a pessoa, no site. Nada sobre o aparelho e enviado
+static void lookForUpdate(dispatch_block_t found) {
+    static BOOL asked;
+    if (asked || !getPrefBool(@"general.update_notice")) return;
+    asked = YES;
+    getJSON(CH_SITE @"versions.json", ^(id json, NSString *error) {
+        id latest = [json isKindOfClass:NSDictionary.class] ? json[@"latest"] : nil;
+        NSString *v = [latest isKindOfClass:NSDictionary.class] ? latest[@"ios"] : nil;
+        if (![v isKindOfClass:NSString.class] || [v isEqual:getPrefObject(@"internal.update_skip")]) return;
+        if ([v compare:myVersion() options:NSNumericSearch] != NSOrderedDescending) return;
+        newVersion = v;
+        found();
+    });
+}
+
 @implementation ChaorticHomeViewController
+// So o nick: um jogador, LAN e servidores que aceitam offline. A conta Microsoft salva continua la
+- (void)playOffline:(NSString *)problem {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:CT(@"Jogar offline", @"Play offline", @"Jugar offline")
+        message:problem ?: CT(@"Escolha um nick. Serve para um jogador, LAN e servidores que aceitam offline.",
+            @"Choose a nickname. It works in singleplayer, LAN and servers that accept offline players.",
+            @"Elige un nick. Sirve para un jugador, LAN y servidores que aceptan offline.") preferredStyle:UIAlertControllerStyleAlert];
+    [a addTextFieldWithConfigurationHandler:^(UITextField *f) {
+        f.placeholder = @"Nick";
+        f.autocorrectionType = UITextAutocorrectionTypeNo;
+        f.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    }];
+    __weak UIAlertController *weakAlert = a;
+    [a addAction:[UIAlertAction actionWithTitle:CT(@"Cancelar", @"Cancel", @"Cancelar") style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
+        NSString *nick = weakAlert.textFields.firstObject.text ?: @"";
+        if (![nick rangeOfString:@"^[A-Za-z0-9_]{3,16}$" options:NSRegularExpressionSearch].length)
+            return [self playOffline:CT(@"Use de 3 a 16 letras sem acento, números ou _.", @"Use 3 to 16 unaccented letters, numbers or _.", @"Usa de 3 a 16 letras sin acento, números o _.")];
+        NSString *file = [NSString stringWithFormat:@"%s/accounts/%@.json", getenv("AME_HOME"), nick];
+        if ([NSFileManager.defaultManager fileExistsAtPath:file] && parseJSONFromFile(file)[@"xboxGamertag"]) // nao apaga a conta Microsoft
+            return [self playOffline:CT(@"Esse nick já é da sua conta Microsoft. Escolha outro ou use Trocar conta.",
+                @"That nickname already belongs to your Microsoft account. Choose another one or use Switch account.", @"Ese nick ya es de tu cuenta de Microsoft. Elige otro o usa Cambiar cuenta.")];
+        [[[LocalAuthenticator alloc] initWithInput:nick] loginWithCallback:^(id status, BOOL success) {
+            setPrefObject(@"internal.selected_account", nick);
+            [sidebarViewController updateAccountInfo];
+            [NSNotificationCenter.defaultCenter postNotificationName:@"ChaorticAccountChanged" object:nil];
+        }];
+    }]];
+    [self presentViewController:a animated:YES completion:nil];
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh) name:@"ChaorticAccountChanged" object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh) name:@"ChaorticVersionsLoaded" object:nil];
+    __weak ChaorticHomeViewController *weakSelf = self;
+    lookForUpdate(^{ [weakSelf refresh]; });
 }
 
 - (void)refresh {
@@ -229,6 +283,23 @@ static UIButton *instanceButton(ChaorticPage *page) {
     head.alignment = UIStackViewAlignmentCenter;
     [self.body addArrangedSubview:head];
 
+    if (newVersion) {
+        UIStackView *n = [self cardIn:self.body];
+        [n addArrangedSubview:chLabel([NSString stringWithFormat:CT(@"Saiu a versão %@", @"Version %@ is out", @"Salió la versión %@"), newVersion], 17, CH_GOLD, YES)];
+        [n addArrangedSubview:chLabel([NSString stringWithFormat:CT(@"Você usa a %@. Atualizar é opcional: instale por cima para não perder os mundos.",
+            @"You have %@. Updating is optional: install it on top so you keep your worlds.",
+            @"Tienes la %@. Actualizar es opcional: instálala encima para no perder los mundos."), myVersion()], 14, CH_CREAM, NO)];
+        [n addArrangedSubview:rowOf(@[
+            chButton(CT(@"Pular esta versão", @"Skip this version", @"Saltar esta versión"), CH_CARD_H, CH_CREAM, ^(UIButton *b) {
+                setPrefObject(@"internal.update_skip", newVersion);
+                newVersion = nil;
+                [weakSelf refresh];
+            }),
+            chButton(CT(@"Baixar no site", @"Get it on the site", @"Descargar en el sitio"), CH_GOLD, CH_ON_GOLD, ^(UIButton *b) {
+                [UIApplication.sharedApplication openURL:[NSURL URLWithString:CH_SITE @"#beta-ios"] options:@{} completionHandler:nil];
+            })])];
+    }
+
     [[self cardIn:self.body] addArrangedSubview:chLabel(CT(
         @"Versão de teste. Abre o Minecraft Java com ou sem mods. Se algo fechar, mande o registro em Ajustes.",
         @"Test version. Opens Minecraft Java with or without mods. If something closes, send the log in Settings.",
@@ -241,16 +312,18 @@ static UIButton *instanceButton(ChaorticPage *page) {
     [k addArrangedSubview:chLabel(who ? [who stringByReplacingOccurrencesOfString:@"Demo." withString:@""]
         : CT(@"Nenhuma conta", @"No account", @"Ninguna cuenta"), 18, CH_CREAM, YES)];
     if (!acc[@"xboxGamertag"]) [k addArrangedSubview:chLabel(CT(
-        @"Para baixar o jogo, entre com a conta Microsoft que tem o Minecraft Java.",
-        @"To download the game, sign in with the Microsoft account that owns Minecraft Java.",
-        @"Para descargar el juego, entra con la cuenta de Microsoft que tiene Minecraft Java."), 13, CH_MUTED, NO)];
-    UIButton *account = chButton(who ? CT(@"Trocar conta", @"Switch account", @"Cambiar cuenta") : CT(@"Entrar", @"Sign in", @"Entrar"),
+        @"Offline: dá para jogar só com o nick, até sem internet, as versões já baixadas. Para baixar, entre uma vez com a conta Microsoft que tem o Minecraft Java.",
+        @"Offline: play downloaded versions with just a nickname, even without internet. To download, sign in once with the Microsoft account that owns Minecraft Java.",
+        @"Offline: juega las versiones descargadas solo con el nick, incluso sin internet. Para descargar, entra una vez con la cuenta de Microsoft que tiene Minecraft Java."), 13, CH_MUTED, NO)];
+    UIButton *account = chButton(who ? CT(@"Trocar conta", @"Switch account", @"Cambiar cuenta") : CT(@"Entrar (online)", @"Sign in (online)", @"Entrar (online)"),
         who ? CH_CARD_H : CH_GOLD, who ? CH_CREAM : CH_ON_GOLD, ^(UIButton *b) {
         ChaorticHomeViewController *self = weakSelf;
         if (self) [sidebarViewController selectAccount:b];
     });
     account.tag = CHAORTIC_ACCOUNT_BUTTON;
-    [k addArrangedSubview:account];
+    [k addArrangedSubview:rowOf(@[account, chButton(CT(@"Só o nick (offline)", @"Nickname only (offline)", @"Solo el nick (offline)"), CH_CARD_H, CH_CREAM, ^(UIButton *b) {
+        [weakSelf playOffline:nil];
+    })])];
 
     [self title:CT(@"Instâncias", @"Instances", @"Instancias") in:self.body];
     for (NSString *name in profileNames()) {
@@ -291,6 +364,9 @@ static UIButton *instanceButton(ChaorticPage *page) {
     }
     [self.body addArrangedSubview:chButton(CT(@"+ Nova instância", @"+ New instance", @"+ Nueva instancia"), CH_ACCENT, UIColor.whiteColor, ^(UIButton *b) {
         [nav openTab:1];
+    })];
+    [self.body addArrangedSubview:chButton(CT(@"Versões antigas do launcher", @"Old launcher versions", @"Versiones antiguas del launcher"), CH_CARD_H, CH_CREAM, ^(UIButton *b) {
+        [UIApplication.sharedApplication openURL:[NSURL URLWithString:CH_SITE @"versions.html"] options:@{} completionHandler:nil];
     })];
     [self.body addArrangedSubview:chLabel(CT(@"Não é um produto oficial do Minecraft. Não é aprovado nem associado à Mojang ou à Microsoft.",
         @"Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.",

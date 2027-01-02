@@ -59,6 +59,8 @@ void startSdlWindow(void) {
         NSLog(@"[SDL] %s", dlerror());
         return;
     }
+    // O modo automatico escolhe o desenhista pelo GLFW, que aqui nao existe: a 26.3 em diante so roda no MobileGlues
+    if (!strcmp(getenv("RENDERER") ?: "auto", "auto")) setenv("RENDERER", RENDERER_NAME_MOBILEGLUES, 1);
     addMacMenu();
     sdlEvent = start(&(ChaosApp){(int)UIScreen.mainScreen.maximumFramesPerSecond, appInit, appSize, pojavCreateContext,
         pojavMakeCurrent, pojavSwapBuffers, pojavSwapInterval, appProc, appGrab, appCursor, appPaste, appCopy});

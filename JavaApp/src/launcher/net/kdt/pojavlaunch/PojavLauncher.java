@@ -78,6 +78,8 @@ public class PojavLauncher {
         MinecraftAccount account = MinecraftAccount.load(args[0]);
         JMinecraftVersionList.Version version = Tools.getVersionInfo(args[1]);
         System.out.println("Launching Minecraft " + version.id);
+        // Da 26.3 em diante nada mais do jogo carrega a parte nativa do app, e ela precisa conhecer o Java antes da tela
+        System.load(System.getenv("BUNDLE_PATH") + "/AngelAuraAmethyst");
         String configPath;
         if (version.logging != null) {
             if (version.logging.client.file.id.equals("client-1.12.xml")) {

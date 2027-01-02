@@ -1,8 +1,36 @@
 diff --git a/MobileGlues-cpp/gl/framebuffer.cpp b/MobileGlues-cpp/gl/framebuffer.cpp
-index 320edc1..72db205 100644
+index 320edc1..c230187 100644
 --- a/MobileGlues-cpp/gl/framebuffer.cpp
 +++ b/MobileGlues-cpp/gl/framebuffer.cpp
-@@ -367,11 +367,47 @@ GLAPI GLAPIENTRY void glFramebufferTextureLayerARB(GLenum target, GLenum attachm
+@@ -11,6 +11,7 @@
+ #include <memory>
+ #include <ska/flat_hash_map.hpp>
+ #include "log.h"
++#include "texture.h"
+ #include "../config/settings.h"
+ #include "FSR1/FSR1.h"
+ 
+@@ -298,6 +299,19 @@ void glFramebufferTexture2D(GLenum target, GLenum attachment, GLenum textarget,
+     GLES.glFramebufferTexture2D(target, attachment, textarget, texture, level);
+ }
+ void glFramebufferTexture(GLenum target, GLenum attachment, GLuint texture, GLint level) {
++    // ES 3.2 only. On an older driver (ANGLE over Metal is 3.0) it fails and leaves
++    // the framebuffer empty, so attach a flat texture through the 2D entry point.
++    if (hardware && hardware->es_version < 320) {
++        const TextureObject* tex = texture ? mgGetTexObjectByID(texture) : nullptr;
++        if (!tex || tex->target == TextureTarget::TEXTURE_2D) {
++            glFramebufferTexture2D(target, attachment, GL_TEXTURE_2D, texture, level);
++            return;
++        }
++        if (tex->target == TextureTarget::TEXTURE_2D_MULTISAMPLE) {
++            glFramebufferTexture2D(target, attachment, GL_TEXTURE_2D_MULTISAMPLE, texture, level);
++            return;
++        }
++    }
+     // Kind rather than a made-up GL_TEXTURE_2D. This entry point attaches the
+     // whole texture, whatever its target is, and recording it as a 2D attachment
+     // meant a replay re-attached an array or 3D texture as if it were flat.
+@@ -367,11 +381,47 @@ GLAPI GLAPIENTRY void glFramebufferTextureLayerARB(GLenum target, GLenum attachm
  // blitting from framebuffer 0 -- which is how most post-processing gets its
  // input, and the only way to reach the depth buffer that lives on the FSR target
  // and never on the surface -- still read the window.

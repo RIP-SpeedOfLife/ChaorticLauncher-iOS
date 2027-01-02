@@ -141,6 +141,9 @@ for l in en-US pt-BR; do
   plutil -replace debug.debug_skip_wait_jit -bool false "$dados/Documents/launcher_preferences_v2.plist"
   SIMCTL_CHILD_CHAORTIC_JOGAR=1 SIMCTL_CHILD_CHAORTIC_SEM_JIT=1 xcrun simctl launch "$d" "$id" -AppleLanguages "($l)" -AppleLocale "$l"; sleep 25; guarda sem-jit-$l
   vivo && echo "sem-jit-$l: aberto" | tee -a fotos/resultado.txt || echo "sem-jit-$l: FECHOU" | tee -a fotos/resultado.txt; xcrun simctl terminate "$d" "$id"
+  # instalado com um certificado que nao deixa ligar o JIT: avisa e continua aberto
+  SIMCTL_CHILD_CHAORTIC_JOGAR=1 SIMCTL_CHILD_CHAORTIC_ASSINATURA=1 xcrun simctl launch "$d" "$id" -AppleLanguages "($l)" -AppleLocale "$l"; sleep 15; guarda assinatura-$l
+  vivo && echo "assinatura-$l: aberto" | tee -a fotos/resultado.txt || { echo "assinatura-$l: FECHOU" | tee -a fotos/resultado.txt; falhas="$falhas assinatura-$l"; }; xcrun simctl terminate "$d" "$id"
 done
 xcrun simctl shutdown "$d"
 [ "$TELAS" = false ] || { liga iPad; abre ipad-es es; abre ipad-es-aba1 es 1; abre ipad-es-aba4 es 4; }

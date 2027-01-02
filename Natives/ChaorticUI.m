@@ -44,9 +44,11 @@ UILabel *chLabel(NSString *text, CGFloat size, UIColor *color, BOOL bold) {
 }
 
 UIButton *chButton(NSString *title, UIColor *color, UIColor *text, void (^tap)(UIButton *b)) {
-    UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+    // O botao do sistema apaga o texto ao toque, e em um iPad com iPadOS 27 o de Jogar ficou vazio atras de um aviso
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
     [b setTitle:title forState:UIControlStateNormal];
     [b setTitleColor:text forState:UIControlStateNormal];
+    [b setTitleColor:[text colorWithAlphaComponent:0.6] forState:UIControlStateHighlighted];
     b.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
     b.titleLabel.adjustsFontSizeToFitWidth = YES;
     b.titleLabel.minimumScaleFactor = 0.6;

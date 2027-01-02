@@ -362,3 +362,27 @@ void chJITEnable(UIViewController *vc, dispatch_block_t ready, dispatch_block_t 
     current.canceled = canceled;
     chJITPaired() ? [current connect] : [current setup:nil];
 }
+
+BOOL chJITCanBeEnabled(void) {
+    if (getenv("CHAORTIC_ASSINATURA") && getenv("SIMULATOR_DEVICE_NAME")) return NO; // teste do aviso
+    if (NSProcessInfo.processInfo.macCatalystApp || getenv("SIMULATOR_DEVICE_NAME") || isJITEnabled(false)) return YES;
+    uint32_t flags = 0;
+    csops(getpid(), 0, &flags, sizeof flags);
+    return (flags & 0x4) || getEntitlementValue(@"get-task-allow"); // CS_GET_TASK_ALLOW: o que o proprio iOS esta valendo
+}
+
+void chJITWrongSigning(UIViewController *vc) {
+    NSData *profile = [NSData dataWithContentsOfFile:[NSBundle.mainBundle pathForResource:@"embedded" ofType:@"mobileprovision"]];
+    BOOL company = profile && [profile rangeOfData:[@"ProvisionsAllDevices" dataUsingEncoding:NSUTF8StringEncoding] options:0 range:NSMakeRange(0, profile.length)].location != NSNotFound;
+    NSLog(@"[JIT] get-task-allow is missing (profile: %@)", !profile ? @"none" : company ? @"enterprise" : @"distribution");
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:CT(@"Reinstale de outro jeito para jogar", @"Reinstall another way to play", @"Reinstala de otra forma para jugar")
+        message:CT(@"O app foi instalado com um certificado que não permite o JIT, e sem JIT o Java não roda. Costuma acontecer com certificados comprados ou compartilhados.\n\nInstale o mesmo .ipa pelo SideStore, AltStore ou iloader, com o seu próprio Apple ID. Dá para olhar o launcher, mas o jogo não abre.",
+            @"The app was installed with a certificate that does not allow JIT, and Java can't run without JIT. This usually happens with bought or shared certificates.\n\nInstall the same .ipa with SideStore, AltStore or iloader, using your own Apple ID. You can look around the launcher, but the game won't open.",
+            @"La app se instaló con un certificado que no permite el JIT, y sin JIT Java no funciona. Suele pasar con certificados comprados o compartidos.\n\nInstala el mismo .ipa con SideStore, AltStore o iloader, con tu propio Apple ID. Puedes mirar el launcher, pero el juego no abre.")
+        preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:CT(@"Ver como instalar", @"See how to install", @"Ver cómo instalar") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://rip-speedoflife.github.io/ChaorticLauncher/ios-jit.html"] options:@{} completionHandler:nil];
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:CT(@"Agora não", @"Not now", @"Ahora no") style:UIAlertActionStyleCancel handler:nil]];
+    [vc presentViewController:a animated:YES completion:nil];
+}

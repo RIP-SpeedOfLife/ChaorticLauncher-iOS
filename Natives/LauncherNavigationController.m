@@ -251,6 +251,10 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 
 - (void)launchMinecraft:(UIButton *)sender {
     if (!PLProfiles.current.selectedProfile) return;
+    if (!chJITCanBeEnabled() && !getPrefBool(@"debug.debug_skip_wait_jit")) { // antes de baixar o jogo a toa
+        chJITWrongSigning(self);
+        return;
+    }
 
     // Sem conta conectada: avisa que vai entrar offline e pede para confirmar, uma vez por abertura do app
     static BOOL confirmed;

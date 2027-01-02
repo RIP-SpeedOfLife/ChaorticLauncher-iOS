@@ -30,7 +30,8 @@ preta() { # quase tudo preto? (os botoes por cima nao contam)
   sips -z 60 30 -s format bmp "$1" --out /tmp/foto.bmp > /dev/null 2>&1 && python3 - <<'P'
 d = open("/tmp/foto.bmp", "rb").read(); i = int.from_bytes(d[10:14], "little"); n = int.from_bytes(d[28:30], "little") // 8
 p = [d[k:k + 3] for k in range(i, len(d) - 3, n)]
-raise SystemExit(0 if sum(max(x) < 12 for x in p) > .8 * len(p) else 1)
+from collections import Counter   # preta, ou lisa: so o ceu, sem chao nem barra de vida
+raise SystemExit(0 if Counter(bytes(c >> 4 for c in x) for x in p).most_common(1)[0][1] > .7 * len(p) else 1)
 P
 }
 mundo() { # nome da foto: Um jogador, Criar mundo (na lista e na tela de criar) e espera entrar
@@ -45,7 +46,7 @@ mundo() { # nome da foto: Um jogador, Criar mundo (na lista e na tela de criar) 
     if grep -qE "logged in with entity id|joined the game" "$l"; then
       sleep 25; xcrun simctl io "$d" screenshot "fotos/jogo-$1-mundo.png" 2>/dev/null
       if vivo && ! grep -qE "$erros" "$l"; then
-        preta "fotos/jogo-$1-mundo.png" && { echo "entrou no mundo, mas a tela esta PRETA"; return; }
+        preta "fotos/jogo-$1-mundo.png" && { echo "entrou no mundo, mas a tela esta VAZIA"; return; }
         echo "entrou no mundo"; return
       fi
       echo "FECHOU no mundo"; return

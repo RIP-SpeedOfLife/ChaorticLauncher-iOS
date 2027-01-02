@@ -1,4 +1,5 @@
 diff --git a/MobileGlues-cpp/gl/buffer.cpp b/MobileGlues-cpp/gl/buffer.cpp
+index 2708c21..2ce097a 100644
 --- a/MobileGlues-cpp/gl/buffer.cpp
 +++ b/MobileGlues-cpp/gl/buffer.cpp
 @@ -10,6 +10,9 @@
@@ -11,31 +12,87 @@ diff --git a/MobileGlues-cpp/gl/buffer.cpp b/MobileGlues-cpp/gl/buffer.cpp
  #include <ska/flat_hash_map.hpp>
  #include <array>
  #include "texture.h"
-@@ -923,6 +926,20 @@
+@@ -920,11 +923,45 @@ GLuint written_buffer(GLenum target) {
+ }
+ } // namespace
+ 
++#ifdef __APPLE__
++#include "recycled.h"
++static mg_recycled_t g_recycled;
++void mg_recycled_fence() { g_recycled.fence(); }
++
++// Minecraft 26.2+ writes each frame into 512 KiB blocks, mapped as unsynchronized, and takes a block
++// back on the very next frame. ANGLE then writes over vertices Metal has not read yet: the start of
++// the interface went missing. So a block that comes back is renewed, or waited for when in doubt.
++static GLbitfield recycled_access(GLenum target, GLintptr offset, GLsizeiptr length, GLbitfield access) {
++    if (!(access & GL_MAP_WRITE_BIT)) return access;
++    const GLuint name = find_bound_buffer_by_target(target);
++    if (!name || get_buffer_data_size(name) != mg_recycled_t::BLOCK) return access;
++    const auto what = g_recycled.write(name, offset, length);
++    if (!(access & GL_MAP_UNSYNCHRONIZED_BIT) || what == mg_recycled_t::FRESH) return access;
++    static const bool tell = getenv("SIMULATOR_DEVICE_NAME") && getenv("CHAORTIC_TRACO");
++    static const bool off = getenv("SIMULATOR_DEVICE_NAME") && getenv("CHAORTIC_COPIA"); // tests: as the game asked
++    static int renewed = 0, waited = 0;
++    const bool renew = what == mg_recycled_t::RENEW && (access & GL_MAP_INVALIDATE_RANGE_BIT);
++    ++(renew ? renewed : waited);
++    if (tell && (renewed + waited) % 2000 == 1)
++        printf("[traco] recycled blocks: %d renewed, %d waited%s\n", renewed, waited, off ? " (off)" : "");
++    if (off) return access;
++    access &= ~GL_MAP_UNSYNCHRONIZED_BIT;
++    return renew ? access | GL_MAP_INVALIDATE_BUFFER_BIT : access;
++}
++static void recycled_write(GLenum target, GLintptr offset, GLsizeiptr size) {
++    const GLuint name = find_bound_buffer_by_target(target);
++    if (name && get_buffer_data_size(name) == mg_recycled_t::BLOCK) g_recycled.write(name, offset, size);
++}
++#endif
++
  void glCopyBufferSubData(GLenum readTarget, GLenum writeTarget, GLintptr readOffset, GLintptr writeOffset,
                           GLsizeiptr size) {
      LOG()
-+#ifdef __APPLE__
-+    // Chaortic: simulator experiment, copies through the CPU instead of the GPU
-+    static const bool by_cpu = getenv("SIMULATOR_DEVICE_NAME") && getenv("CHAORTIC_COPIA");
-+    static const bool tell = getenv("SIMULATOR_DEVICE_NAME") && getenv("CHAORTIC_TRACO");
-+    static int copies = 0;
-+    if (tell && copies++ % 500 < 3)
-+        printf("[traco] copy %ld from %ld to %ld\n", (long)size, (long)readOffset, (long)writeOffset);
-+    void* from = by_cpu ? GLES.glMapBufferRange(readTarget, readOffset, size, GL_MAP_READ_BIT) : nullptr;
-+    if (from) {
-+        std::vector<char> bytes((const char*)from, (const char*)from + size);
-+        GLES.glUnmapBuffer(readTarget);
-+        GLES.glBufferSubData(writeTarget, writeOffset, size, bytes.data());
-+    } else
-+#endif
      GLES.glCopyBufferSubData(readTarget, writeTarget, readOffset, writeOffset, size);
      mg_texel_written(written_buffer(writeTarget), writeOffset, size);
++#ifdef __APPLE__
++    recycled_write(writeTarget, writeOffset, size);
++#endif
      CHECK_GL_ERROR
+ }
+ 
+@@ -935,6 +972,9 @@ void glBufferData(GLenum target, GLsizeiptr size, const void* data, GLenum usage
+     borrowed_target_t t(target);
+     GLES.glBufferData(t.target, size, data, usage);
+     mg_texel_respecified(written_buffer(target));
++#ifdef __APPLE__
++    g_recycled.forget(find_bound_buffer_by_target(target));
++#endif
+     set_buffer_data_size(find_bound_buffer_by_target(target), size);
+     CHECK_GL_ERROR
+ }
+@@ -947,6 +987,9 @@ void glBufferSubData(GLenum target, GLintptr offset, GLsizeiptr size, const void
+     borrowed_target_t t(target);
+     GLES.glBufferSubData(t.target, offset, size, data);
+     mg_texel_written(written_buffer(target), offset, size);
++#ifdef __APPLE__
++    recycled_write(target, offset, size);
++#endif
+     CHECK_GL_ERROR
+ }
+ 
+@@ -1013,6 +1056,9 @@ void* glMapBufferRange(GLenum target, GLintptr offset, GLsizeiptr length, GLbitf
+     borrowed_target_t t(target);
+     // Nothing can draw from it until it is unmapped, so the write may be noted now.
+     if (access & GL_MAP_WRITE_BIT) mg_texel_written(written_buffer(target), offset, length);
++#ifdef __APPLE__
++    access = recycled_access(target, offset, length, access);
++#endif
+     return GLES.glMapBufferRange(t.target, offset, length, access);
+ }
+ 
 diff --git a/MobileGlues-cpp/gl/drawing.cpp b/MobileGlues-cpp/gl/drawing.cpp
+index 0e3889a..f76e9df 100644
 --- a/MobileGlues-cpp/gl/drawing.cpp
 +++ b/MobileGlues-cpp/gl/drawing.cpp
-@@ -286,8 +286,16 @@
+@@ -286,8 +286,16 @@ void* basevertex_staging(size_t bytes) {
  
  } // namespace
  
@@ -52,7 +109,7 @@ diff --git a/MobileGlues-cpp/gl/drawing.cpp b/MobileGlues-cpp/gl/drawing.cpp
      LOG_D("glDrawElementsBaseVertex, mode: %d, count: %d, type: %d, indices: %p, basevertex: %d", mode, count, type,
            indices, basevertex);
      prepareForDraw();
-@@ -466,9 +474,37 @@
+@@ -466,9 +474,37 @@ void glDrawRangeElementsBaseVertex(GLenum mode, GLuint start, GLuint end, GLsize
      CHECK_GL_ERROR
  }
  
@@ -91,7 +148,7 @@ diff --git a/MobileGlues-cpp/gl/drawing.cpp b/MobileGlues-cpp/gl/drawing.cpp
            count, type, instancecount, basevertex)
      prepareForDraw();
 diff --git a/MobileGlues-cpp/gl/framebuffer.cpp b/MobileGlues-cpp/gl/framebuffer.cpp
-index 320edc1..c230187 100644
+index 320edc1..9f9a719 100644
 --- a/MobileGlues-cpp/gl/framebuffer.cpp
 +++ b/MobileGlues-cpp/gl/framebuffer.cpp
 @@ -11,6 +11,7 @@
@@ -217,11 +274,21 @@ index b0ff313..5a0a7a0 100644
          (*params) = GL_CONTEXT_CORE_PROFILE_BIT;
          break;
 diff --git a/MobileGlues-cpp/gl/gl_native.cpp b/MobileGlues-cpp/gl/gl_native.cpp
-index 2978177..818c5c8 100644
+index 2978177..e3bcff6 100644
 --- a/MobileGlues-cpp/gl/gl_native.cpp
 +++ b/MobileGlues-cpp/gl/gl_native.cpp
-@@ -226,7 +226,20 @@ NATIVE_FUNCTION_HEAD(void, glDrawArraysInstanced, GLenum mode, GLint first, GLsi
- NATIVE_FUNCTION_HEAD(GLsync, glFenceSync, GLenum condition, GLbitfield flags) NATIVE_FUNCTION_END(GLsync, glFenceSync, condition,flags)
+@@ -223,10 +223,29 @@ NATIVE_FUNCTION_HEAD(void, glGetActiveUniformBlockName, GLuint program, GLuint u
+ NATIVE_FUNCTION_HEAD(void, glUniformBlockBinding, GLuint program, GLuint uniformBlockIndex, GLuint uniformBlockBinding) NATIVE_FUNCTION_END_NO_RETURN(void, glUniformBlockBinding, program,uniformBlockIndex,uniformBlockBinding)
+ NATIVE_FUNCTION_HEAD(void, glDrawArraysInstanced, GLenum mode, GLint first, GLsizei count, GLsizei instancecount) NATIVE_FUNCTION_END_NO_RETURN(void, glDrawArraysInstanced, mode,first,count,instancecount)
+ // NATIVE_FUNCTION_HEAD(void, glDrawElementsInstanced, GLenum mode, GLsizei count, GLenum type, const void *indices, GLsizei instancecount) NATIVE_FUNCTION_END_NO_RETURN(void, glDrawElementsInstanced, mode,count,type,indices,instancecount)
+-NATIVE_FUNCTION_HEAD(GLsync, glFenceSync, GLenum condition, GLbitfield flags) NATIVE_FUNCTION_END(GLsync, glFenceSync, condition,flags)
++#ifdef __APPLE__
++void mg_recycled_fence(); // gl/buffer.cpp
++#define MG_FENCED mg_recycled_fence();
++#else
++#define MG_FENCED
++#endif
++NATIVE_FUNCTION_HEAD(GLsync, glFenceSync, GLenum condition, GLbitfield flags) MG_FENCED NATIVE_FUNCTION_END(GLsync, glFenceSync, condition,flags)
  NATIVE_FUNCTION_HEAD(GLboolean, glIsSync, GLsync sync) NATIVE_FUNCTION_END(GLboolean, glIsSync, sync)
  NATIVE_FUNCTION_HEAD(void, glDeleteSync, GLsync sync) NATIVE_FUNCTION_END_NO_RETURN(void, glDeleteSync, sync)
 +#ifdef __APPLE__
@@ -241,6 +308,62 @@ index 2978177..818c5c8 100644
  NATIVE_FUNCTION_HEAD(void, glWaitSync, GLsync sync, GLbitfield flags, GLuint64 timeout) NATIVE_FUNCTION_END_NO_RETURN(void, glWaitSync, sync,flags,timeout)
  // NATIVE_FUNCTION_HEAD(void, glGetInteger64v, GLenum pname, GLint64 *data) NATIVE_FUNCTION_END_NO_RETURN(void, glGetInteger64v, pname,data)   // moved to gl/enable.cpp so it agrees with glIsEnabled
  NATIVE_FUNCTION_HEAD(void, glGetSynciv, GLsync sync, GLenum pname, GLsizei bufSize, GLsizei *length, GLint *values) NATIVE_FUNCTION_END_NO_RETURN(void, glGetSynciv, sync,pname,bufSize,length,values)
+diff --git a/MobileGlues-cpp/gl/recycled.h b/MobileGlues-cpp/gl/recycled.h
+new file mode 100644
+index 0000000..5012580
+--- /dev/null
++++ b/MobileGlues-cpp/gl/recycled.h
+@@ -0,0 +1,50 @@
++// Chaortic: tells when a streaming block is written again over data the GPU may still be reading.
++#pragma once
++#include <cstddef>
++#include <mutex>
++#include <unordered_map>
++#include <utility>
++#include <vector>
++
++struct mg_recycled_t {
++    static constexpr size_t BLOCK = 524288; // what Minecraft 26.2+ allocates
++    enum what_t { FRESH, RENEW, WAIT };
++
++    void fence() {
++        std::lock_guard<std::mutex> lock(m);
++        ++frame;
++    }
++    void forget(unsigned name) {
++        std::lock_guard<std::mutex> lock(m);
++        blocks.erase(name);
++    }
++    // FRESH: nobody wrote here since the block was renewed. RENEW: nothing of this frame is in the
++    // block, its storage may be thrown away. WAIT: it may hold data of this frame, keep it.
++    what_t write(unsigned name, ptrdiff_t offset, ptrdiff_t size) {
++        std::lock_guard<std::mutex> lock(m);
++        block_t& b = blocks[name];
++        const ptrdiff_t end = offset + size;
++        what_t what = FRESH;
++        for (const auto& r : b.ranges)
++            if (offset < r.second && r.first < end) {
++                what = offset == 0 && b.frame != frame ? RENEW : WAIT;
++                b.ranges.clear();
++                break;
++            }
++        b.frame = frame;
++        // the gaps are alignment, at most 256 bytes: one range, so the list stays short
++        if (!b.ranges.empty() && offset >= b.ranges.back().second && offset - b.ranges.back().second <= 256)
++            b.ranges.back().second = end;
++        else b.ranges.emplace_back(offset, end);
++        return what;
++    }
++
++private:
++    struct block_t {
++        unsigned long frame = 0;
++        std::vector<std::pair<ptrdiff_t, ptrdiff_t>> ranges;
++    };
++    std::mutex m;
++    unsigned long frame = 1;
++    std::unordered_map<unsigned, block_t> blocks;
++};
 diff --git a/MobileGlues-cpp/glx/lookup.cpp b/MobileGlues-cpp/glx/lookup.cpp
 index 7d1ab77..3d36ad5 100644
 --- a/MobileGlues-cpp/glx/lookup.cpp

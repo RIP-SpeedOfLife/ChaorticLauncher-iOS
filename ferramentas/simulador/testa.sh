@@ -78,8 +78,8 @@ mundo() { # nome da foto: Um jogador, Criar mundo (na lista e na tela de criar) 
       for k in 2 3 4 5; do sleep 2; xcrun simctl io "$d" screenshot "fotos/jogo-$1-mundo$k.png" 2>/dev/null; done
       if vivo && ! grep -qE "$erros" "$l"; then
         preta "fotos/jogo-$1-mundo.png" && { echo "entrou no mundo, mas a tela esta VAZIA"; return; }
-        local c=$(coracoes "fotos/jogo-$1-mundo.png")
-        [ "${c:-0}" -ge 9 ] || { echo "entrou no mundo, mas a INTERFACE esta incompleta (${c:-0} coracoes)"; return; }
+        local c="" ruim="" f; for f in "" 2 3 4 5; do f=$(coracoes "fotos/jogo-$1-mundo$f.png"); c="$c ${f:-0}"; [ "${f:-0}" -ge 9 ] || ruim=1; done   # o defeito vai e volta
+        [ -z "$ruim" ] || { echo "entrou no mundo, mas a INTERFACE esta incompleta (coracoes:$c)"; return; }
         echo "entrou no mundo"; return
       fi
       echo "FECHOU no mundo"; return
@@ -104,7 +104,7 @@ joga() { # versão[:motor gráfico]
   # versao+gl: a LWJGL conta no registro quais funcoes graficas faltam
   local gl=SIMCTL_CHILD_Y=1; [[ "$1" = *+gl ]] && gl="SIMCTL_CHILD_JAVA_TOOL_OPTIONS=-Dorg.lwjgl.util.Debug=true"
   local tr=SIMCTL_CHILD_Z=1; [[ "$1" = *+traco* ]] && tr=SIMCTL_CHILD_CHAORTIC_TRACO=1   # versao+traco: cada desenho de um quadro
-  local co=SIMCTL_CHILD_W=1; [[ "$1" = *+copia ]] && co=SIMCTL_CHILD_CHAORTIC_COPIA=1   # copia de memoria pelo processador
+  local co=SIMCTL_CHILD_W=1; [[ "$1" = *+copia ]] && co=SIMCTL_CHILD_CHAORTIC_COPIA=1   # sem o conserto dos blocos reaproveitados, para comparar
   env "$gl" $tr $co $sem=1 SIMCTL_CHILD_CHAORTIC_JOGAR=1 xcrun simctl launch "$d" "$id"
   local r=demorou
   for i in $(seq 60); do

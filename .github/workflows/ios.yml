@@ -32,6 +32,7 @@ jobs:
         run: |
           git submodule update --init --depth 1 || git submodule update --init
           bash ferramentas/prepara_mobileglues.sh
+          clang++ -std=c++17 -I Natives/external/MobileGlues/MobileGlues-cpp/gl ferramentas/testa_recycled.cpp -o /tmp/recycled && /tmp/recycled
       - uses: actions/setup-java@v4
         with:
           distribution: zulu

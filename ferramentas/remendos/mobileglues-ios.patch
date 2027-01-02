@@ -1,5 +1,5 @@
 diff --git a/MobileGlues-cpp/gl/buffer.cpp b/MobileGlues-cpp/gl/buffer.cpp
-index 2708c21..95dc39d 100644
+index 2708c21..9586d23 100644
 --- a/MobileGlues-cpp/gl/buffer.cpp
 +++ b/MobileGlues-cpp/gl/buffer.cpp
 @@ -10,6 +10,9 @@
@@ -21,7 +21,7 @@ index 2708c21..95dc39d 100644
 +static mg_recycled_t g_recycled;
 +void mg_recycled_fence() { g_recycled.fence(); }
 +
-+// Chaortic: simulator tests only. CHAORTIC_COPIA: 1 = as the game asked, 2 = never unsynchronized, 3 = finish at each fence
++// Chaortic: simulator tests only. CHAORTIC_COPIA: 1 = as the game asked, 2 = no direct state access, 3 = finish at each fence
 +int mg_sim_mode() {
 +    static const int mode = getenv("SIMULATOR_DEVICE_NAME") && getenv("CHAORTIC_COPIA") ? atoi(getenv("CHAORTIC_COPIA")) : 0;
 +    return mode;
@@ -101,14 +101,13 @@ index 2708c21..95dc39d 100644
      CHECK_GL_ERROR
  }
  
-@@ -1013,6 +1079,11 @@ void* glMapBufferRange(GLenum target, GLintptr offset, GLsizeiptr length, GLbitf
+@@ -1013,6 +1079,10 @@ void* glMapBufferRange(GLenum target, GLintptr offset, GLsizeiptr length, GLbitf
      borrowed_target_t t(target);
      // Nothing can draw from it until it is unmapped, so the write may be noted now.
      if (access & GL_MAP_WRITE_BIT) mg_texel_written(written_buffer(target), offset, length);
 +#ifdef __APPLE__
 +    sim_buffer("map", target, offset, length, access);
 +    access = recycled_access(target, offset, length, access);
-+    if (mg_sim_mode() == 2) access &= ~GL_MAP_UNSYNCHRONIZED_BIT;
 +#endif
      return GLES.glMapBufferRange(t.target, offset, length, access);
  }
@@ -406,6 +405,25 @@ index 0000000..5012580
 +    unsigned long frame = 1;
 +    std::unordered_map<unsigned, block_t> blocks;
 +};
+diff --git a/MobileGlues-cpp/gles/loader.cpp b/MobileGlues-cpp/gles/loader.cpp
+index fdee592..37a1a33 100644
+--- a/MobileGlues-cpp/gles/loader.cpp
++++ b/MobileGlues-cpp/gles/loader.cpp
+@@ -307,7 +307,13 @@ void InitGLESCapabilities() {
+         AppendExtension("GL_ARB_compute_shader");
+     }
+ 
+-    if (global_settings.ext_direct_state_access) {
++#ifdef __APPLE__
++    extern int mg_sim_mode(); // gl/buffer.cpp
++    const bool no_dsa = mg_sim_mode() == 2;
++#else
++    const bool no_dsa = false;
++#endif
++    if (global_settings.ext_direct_state_access && !no_dsa) {
+         AppendExtension("GL_ARB_direct_state_access");
+         AppendExtension("GL_EXT_direct_state_access");
+     }
 diff --git a/MobileGlues-cpp/glx/lookup.cpp b/MobileGlues-cpp/glx/lookup.cpp
 index 7d1ab77..3d36ad5 100644
 --- a/MobileGlues-cpp/glx/lookup.cpp

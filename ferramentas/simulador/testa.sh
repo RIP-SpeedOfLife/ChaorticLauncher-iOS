@@ -107,7 +107,7 @@ joga() { # versão[:motor gráfico]
   # versao+gl: a LWJGL conta no registro quais funcoes graficas faltam
   local gl=SIMCTL_CHILD_Y=1; [[ "$1" = *+gl ]] && gl="SIMCTL_CHILD_JAVA_TOOL_OPTIONS=-Dorg.lwjgl.util.Debug=true"
   local tr=SIMCTL_CHILD_Z=1; [[ "$1" = *+traco* ]] && tr=SIMCTL_CHILD_CHAORTIC_TRACO=1   # versao+traco: cada desenho de um quadro
-  # versao+m1 (blocos como o jogo pediu), +m2 (nunca escreve sem esperar) ou +m3 (espera a GPU a cada quadro), para comparar
+  # versao+m1 (blocos como o jogo pediu), +m2 (sem acesso direto aos buffers) ou +m3 (espera a GPU a cada quadro), para comparar
   local co=SIMCTL_CHILD_W=1; [[ "$1" =~ \+m([1-3]) ]] && co=SIMCTL_CHILD_CHAORTIC_COPIA=${BASH_REMATCH[1]}
   env "$gl" $tr $co $im $sem=1 SIMCTL_CHILD_CHAORTIC_JOGAR=1 xcrun simctl launch "$d" "$id"
   local r=demorou

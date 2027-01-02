@@ -3,6 +3,8 @@
 #include "jni.h"
 #include <assert.h>
 #include <dlfcn.h>
+#include <objc/runtime.h>
+#include <TargetConditionals.h>
 
 #include <pthread.h>
 #include <stdint.h>
@@ -95,7 +97,35 @@ void pojavSetWindowHint(int hint, int value) {
     }
 }
 
+#if TARGET_OS_SIMULATOR
+// Teste (CHAORTIC_TRACO): a LWJGL so avisa que "uma funcao" nao existe; aqui cada uma diz o seu numero na GLCapabilities
+static void nameMissing(void) {
+    static BOOL done;
+    if (done || !getenv("CHAORTIC_TRACO")) return;
+    JNIEnv *env;
+    if ((*runtimeJavaVMPtr)->GetEnv(runtimeJavaVMPtr, (void **)&env, JNI_VERSION_1_4) != JNI_OK) return;
+    void **caps = ((void ***)*env)[3];
+    if (!caps) return;
+    done = YES;
+    Dl_info info = {0};
+    dladdr(caps[933], &info);
+    printf("[caps] copy %p %s %s\n", caps[933], info.dli_sname, info.dli_fname);
+    for (int i = 0; i < 2200; i++) {
+        memset(&info, 0, sizeof(info));
+        if (caps[i] && !(dladdr(caps[i], &info) && strstr(info.dli_fname, "liblwjgl"))) continue;
+        __block int calls = 0;
+        caps[i] = (void *)imp_implementationWithBlock(^uintptr_t(void *self) {
+            if (calls++ < 3) printf("[caps] called missing %d\n", i);
+            return 0;
+        });
+    }
+}
+#endif
+
 void pojavSwapBuffers() {
+#if TARGET_OS_SIMULATOR
+    nameMissing();
+#endif
     br_swap_buffers();
 }
 

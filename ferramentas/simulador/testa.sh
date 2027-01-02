@@ -96,7 +96,7 @@ parado() { # onde o jogo travou: pilhas do Java (vao para o registro) e do resto
   kill -QUIT "$p"; sleep 4
   ps -Ao pid,pcpu,rss,comm | sort -k2 -nr | head -15 > "fotos/jogo-$1-programas.txt"
 }
-erros="^exit\\(.*called|Game crashed!|^# A fatal error"
+erros="^exit\\(.*called|Needs the account that owns|Game crashed!|^# A fatal error"
 joga() { # versão[:motor gráfico]
   local n=${1//:/-}
   local zip="" im=SIMCTL_CHILD_V=1   # versao+importa: o jogo entra pelo Importar do computador, sem conta

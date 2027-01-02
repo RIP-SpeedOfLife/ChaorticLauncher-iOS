@@ -55,7 +55,10 @@ static BOOL keepsOwnList(NSString *path, NSString *address) {
     if (fileExists && ([self checkSHA:sha forFile:path altName:altName] || keepsOwnList(path, url))) {
         if (success) success();
         return nil;
-    } else if (self.progress.cancelled || (isGameFile(url) && ![self checkAccessWithDialog:YES])) {
+    } else if (self.progress.cancelled) {
+        return nil;
+    } else if (isGameFile(url) && ![self checkAccessWithDialog:YES]) {
+        NSLog(@"[MCDL] Needs the account that owns the game: %@", altName ?: path.lastPathComponent);
         return nil;
     }
 

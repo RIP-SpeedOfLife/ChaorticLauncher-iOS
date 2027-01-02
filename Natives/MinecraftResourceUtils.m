@@ -96,6 +96,7 @@
             // Exclude platform-dependant libraries
             library[@"downloads"][@"classifiers"] != nil ||
             library[@"natives"] != nil ||
+            [library[@"name"] containsString:@":natives-"] ||
             // Exclude LWJGL libraries
             [library[@"name"] hasPrefix:@"org.lwjgl"]
         );

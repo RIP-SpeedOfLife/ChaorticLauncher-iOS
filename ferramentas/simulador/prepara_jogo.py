@@ -70,6 +70,9 @@ for _, jar, _ in fila:
         for n, d in partes.items(): z.writestr(n, d)
 
 if pacote:
+    # no computador a lista dos assets pode ser mais antiga que a da Mojang: o SHA1 nao bate, mas os arquivos sim
+    i = f"{jogo}/assets/indexes/{v['assetIndex']['id']}.json"
+    texto = json.load(open(i)); json.dump(texto, open(i, "w"), indent=1)
     for n in ("saves/Mundo/level.dat", "launcher_accounts.json", "mods/assets/objects/ab/mod.jar"):   # nada disso pode entrar
         os.makedirs(os.path.dirname(f"{jogo}/{n}"), exist_ok=True); open(f"{jogo}/{n}", "w").write("x")
     with zipfile.ZipFile(pacote, "w") as z:

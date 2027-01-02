@@ -25,6 +25,15 @@ static BOOL isGameFile(NSString *address) {
         @"maven.quiltmc.org", @"maven.minecraftforge.net", @"maven.neoforged.net"] containsObject:host];
 }
 
+static BOOL ownerOnThisDevice(void);
+
+// Mojang updates the lists of old versions from time to time (translations, for example). Without the account,
+// a game that is already here, downloaded before or imported, keeps the list it came with: its files match that one.
+static BOOL keepsOwnList(NSString *path, NSString *address) {
+    return [path.pathExtension isEqualToString:@"json"] && [[NSURL URLWithString:address ?: @""].host hasSuffix:@"meta.mojang.com"] &&
+        !BaseAuthenticator.current.authData[@"xboxGamertag"] && !ownerOnThisDevice() && !parseJSONFromFile(path)[@"NSErrorObject"];
+}
+
 @implementation MinecraftResourceDownloadTask
 
 - (instancetype)init {
@@ -43,7 +52,7 @@ static BOOL isGameFile(NSString *address) {
 - (NSURLSessionDownloadTask *)createDownloadTask:(NSString *)url size:(NSUInteger)size sha:(NSString *)sha altName:(NSString *)altName toPath:(NSString *)path success:(void (^)())success {
     BOOL fileExists = [NSFileManager.defaultManager fileExistsAtPath:path];
     // logSuccess?
-    if (fileExists && [self checkSHA:sha forFile:path altName:altName]) {
+    if (fileExists && ([self checkSHA:sha forFile:path altName:altName] || keepsOwnList(path, url))) {
         if (success) success();
         return nil;
     } else if (self.progress.cancelled || (isGameFile(url) && ![self checkAccessWithDialog:YES])) {

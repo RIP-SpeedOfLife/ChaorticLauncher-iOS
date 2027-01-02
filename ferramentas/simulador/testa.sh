@@ -2,11 +2,23 @@
 # Abre o app no Simulador da Apple, passa pelas telas e tenta rodar o jogo. Fotos e registros em fotos/
 # uso: testa.sh <App.app> <versões do Minecraft...>
 mkdir -p fotos; app=$1; shift
+ios=; [[ "$1" = ios* ]] && { ios=${1#ios}; shift; }   # ios18.5 na frente das versoes: testa nesse iOS
 id=io.github.ripspeedoflife.chaortic
 codesign -f -s - "$app"/Frameworks/lwjgl34/*.dylib 2>&1 | tail -1   # dentro de pasta o --deep nao assina
 codesign -f --deep -s - "$app" 2>&1 | tail -2
 vtool -show-build "$app/AngelAuraAmethyst" | head -8
-xcrun simctl list devices available > fotos/aparelhos.txt; grep -E "^--|iPhone|iPad" fotos/aparelhos.txt | head -30
+xcrun simctl list devices available > fotos/aparelhos.txt
+if [ -n "$ios" ]; then
+  if ! grep -q "^-- iOS $ios" fotos/aparelhos.txt; then   # nao vem no Mac: baixa da Apple
+    x=$(ls -d /Applications/Xcode_16*.app | tail -1); sudo xcode-select -s "$x"; echo "baixando o iOS $ios com $x"
+    xcodebuild -downloadPlatform iOS -buildVersion "$ios" 2>&1 | tail -2
+    rt=$(xcrun simctl list runtimes | grep "iOS $ios" | grep -oE 'com.apple[^ ]*' | tail -1)
+    xcrun simctl create "iPad teste" "iPad (10th generation)" "$rt"; xcrun simctl create "iPhone teste" "iPhone 15" "$rt"
+    xcrun simctl list devices available > fotos/aparelhos.txt
+  fi
+  awk -v v="-- iOS $ios" '/^--/{ok=index($0,v)==1} ok' fotos/aparelhos.txt > /tmp/ap.txt; mv /tmp/ap.txt fotos/aparelhos.txt
+fi
+grep -E "^--|iPhone|iPad" fotos/aparelhos.txt | head -30
 falhas=""
 vivo() { xcrun simctl spawn "$d" launchctl list | grep "$id" | grep -qE "^[0-9]"; }
 liga() { # iPhone|iPad

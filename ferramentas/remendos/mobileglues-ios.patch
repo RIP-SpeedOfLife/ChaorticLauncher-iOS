@@ -1,18 +1,84 @@
-diff --git a/MobileGlues-cpp/glx/lookup.cpp b/MobileGlues-cpp/glx/lookup.cpp
---- a/MobileGlues-cpp/glx/lookup.cpp
-+++ b/MobileGlues-cpp/glx/lookup.cpp
-@@ -51,5 +51,6 @@
+diff --git a/MobileGlues-cpp/gl/framebuffer.cpp b/MobileGlues-cpp/gl/framebuffer.cpp
+index 320edc1..72db205 100644
+--- a/MobileGlues-cpp/gl/framebuffer.cpp
++++ b/MobileGlues-cpp/gl/framebuffer.cpp
+@@ -367,11 +367,47 @@ GLAPI GLAPIENTRY void glFramebufferTextureLayerARB(GLenum target, GLenum attachm
+ // blitting from framebuffer 0 -- which is how most post-processing gets its
+ // input, and the only way to reach the depth buffer that lives on the FSR target
+ // and never on the surface -- still read the window.
++#ifdef __APPLE__
++// Chaortic: simulator tests only, shows whether the picture is lost while drawing or on the way to the window
++static void sim_pixels(const char* where, GLint w, GLint h) {
++    GLint pack = 0;
++    GLES.glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &pack);
++    GLES.glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
++    printf("[GL] %s:", where);
++    for (int i = 1; i < 6; i++) {
++        unsigned char p[4] = {1, 2, 3, 4};
++        GLES.glReadPixels(w * i / 6, h * i / 6, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, p);
++        printf(" %02x%02x%02x%02x", p[0], p[1], p[2], p[3]);
++    }
++    printf("\n");
++    GLES.glBindBuffer(GL_PIXEL_PACK_BUFFER, pack);
++}
++#endif
+ void glBlitFramebuffer(GLint srcX0, GLint srcY0, GLint srcX1, GLint srcY1, GLint dstX0, GLint dstY0, GLint dstX1,
+                        GLint dstY1, GLbitfield mask, GLenum filter) {
      LOG()
-     std::string real_func_name = handle_multidraw_func_name(std::string(name));
- #ifdef __APPLE__
--    return dlsym((void*)(~(uintptr_t)0), real_func_name.c_str());
-+    // RTLD_SELF: with RTLD_NEXT the game got the raw ANGLE functions (found by ryanmurf)
-+    return dlsym(RTLD_SELF, real_func_name.c_str());
- #else
+     mg_fsr_read_scope_t fsr_read;
++#ifdef __APPLE__
++    static int presents = 0;
++    const bool look = current_draw_fbo == 0 && getenv("SIMULATOR_DEVICE_NAME") &&
++                      (++presents == 5 || presents == 60 || presents % 400 == 0);
++    if (look) {
++        printf("[GL] frame %d: %d,%d %d,%d -> %d,%d %d,%d, status %x %x\n", presents, srcX0, srcY0, srcX1, srcY1, dstX0,
++               dstY0, dstX1, dstY1, GLES.glCheckFramebufferStatus(GL_READ_FRAMEBUFFER),
++               GLES.glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER));
++        sim_pixels("game", srcX1, srcY1);
++    }
++#endif
+     GLES.glBlitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter);
++#ifdef __APPLE__
++    if (look) {
++        GLint read = 0;
++        GLES.glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
++        GLES.glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
++        sim_pixels("window", dstX1, dstY1);
++        GLES.glBindFramebuffer(GL_READ_FRAMEBUFFER, read);
++    }
++#endif
+     CHECK_GL_ERROR
+ }
+ 
 diff --git a/MobileGlues-cpp/gl/getter.cpp b/MobileGlues-cpp/gl/getter.cpp
+index b0ff313..5a0a7a0 100644
 --- a/MobileGlues-cpp/gl/getter.cpp
 +++ b/MobileGlues-cpp/gl/getter.cpp
-@@ -55,6 +55,16 @@
+@@ -16,6 +16,23 @@
+ #include <vector>
+ #include <random>
+ #include "FSR1/FSR1.h"
++#ifdef __APPLE__
++#include <dlfcn.h>
++// Chaortic: only in the iOS Simulator, the GL errors the game causes go to the log
++static void GL_APIENTRY sim_message(GLenum, GLenum type, GLuint, GLenum severity, GLsizei, const GLchar* text, const void*) {
++    static int shown = 0;
++    if ((type == 0x824C || severity == 0x9146) && shown++ < 60) printf("[GL] %s\n", text);
++}
++static void mg_sim_debug() {
++    if (!getenv("SIMULATOR_DEVICE_NAME")) return;
++    auto callback = (void (*)(void*, const void*))dlsym(RTLD_NEXT, "glDebugMessageCallbackKHR");
++    auto enable = (void (*)(GLenum))dlsym(RTLD_NEXT, "glEnable");
++    if (!callback || !enable) return;
++    callback((void*)sim_message, nullptr);
++    enable(0x92E0); // GL_DEBUG_OUTPUT
++    enable(0x8242); // GL_DEBUG_OUTPUT_SYNCHRONOUS
++}
++#endif
+ #include "log.h"
+ #include "mg.h"
+ #include "pixel.h"
+@@ -55,6 +72,17 @@ void glGetIntegerv(GLenum pname, GLint* params) {
          GLES.glGetIntegerv(pname, params);
          CHECK_GL_ERROR
          break;
@@ -24,15 +90,17 @@ diff --git a/MobileGlues-cpp/gl/getter.cpp b/MobileGlues-cpp/gl/getter.cpp
 +            printf("[MobileGlues] simulator: uniform alignment %d -> 256\n", *params);
 +            *params = 256;
 +        }
++        mg_sim_debug();
 +        return;
 +#endif
      case GL_CONTEXT_PROFILE_MASK:
          (*params) = GL_CONTEXT_CORE_PROFILE_BIT;
          break;
 diff --git a/MobileGlues-cpp/gl/gl_native.cpp b/MobileGlues-cpp/gl/gl_native.cpp
+index 2978177..818c5c8 100644
 --- a/MobileGlues-cpp/gl/gl_native.cpp
 +++ b/MobileGlues-cpp/gl/gl_native.cpp
-@@ -226,7 +226,20 @@
+@@ -226,7 +226,20 @@ NATIVE_FUNCTION_HEAD(void, glDrawArraysInstanced, GLenum mode, GLint first, GLsi
  NATIVE_FUNCTION_HEAD(GLsync, glFenceSync, GLenum condition, GLbitfield flags) NATIVE_FUNCTION_END(GLsync, glFenceSync, condition,flags)
  NATIVE_FUNCTION_HEAD(GLboolean, glIsSync, GLsync sync) NATIVE_FUNCTION_END(GLboolean, glIsSync, sync)
  NATIVE_FUNCTION_HEAD(void, glDeleteSync, GLsync sync) NATIVE_FUNCTION_END_NO_RETURN(void, glDeleteSync, sync)
@@ -53,3 +121,17 @@ diff --git a/MobileGlues-cpp/gl/gl_native.cpp b/MobileGlues-cpp/gl/gl_native.cpp
  NATIVE_FUNCTION_HEAD(void, glWaitSync, GLsync sync, GLbitfield flags, GLuint64 timeout) NATIVE_FUNCTION_END_NO_RETURN(void, glWaitSync, sync,flags,timeout)
  // NATIVE_FUNCTION_HEAD(void, glGetInteger64v, GLenum pname, GLint64 *data) NATIVE_FUNCTION_END_NO_RETURN(void, glGetInteger64v, pname,data)   // moved to gl/enable.cpp so it agrees with glIsEnabled
  NATIVE_FUNCTION_HEAD(void, glGetSynciv, GLsync sync, GLenum pname, GLsizei bufSize, GLsizei *length, GLint *values) NATIVE_FUNCTION_END_NO_RETURN(void, glGetSynciv, sync,pname,bufSize,length,values)
+diff --git a/MobileGlues-cpp/glx/lookup.cpp b/MobileGlues-cpp/glx/lookup.cpp
+index 7d1ab77..3d36ad5 100644
+--- a/MobileGlues-cpp/glx/lookup.cpp
++++ b/MobileGlues-cpp/glx/lookup.cpp
+@@ -51,7 +51,8 @@ void* glXGetProcAddress(const char* name) {
+     LOG()
+     std::string real_func_name = handle_multidraw_func_name(std::string(name));
+ #ifdef __APPLE__
+-    return dlsym((void*)(~(uintptr_t)0), real_func_name.c_str());
++    // RTLD_SELF: with RTLD_NEXT the game got the raw ANGLE functions (found by ryanmurf)
++    return dlsym(RTLD_SELF, real_func_name.c_str());
+ #else
+ 
+     void* proc = nullptr;

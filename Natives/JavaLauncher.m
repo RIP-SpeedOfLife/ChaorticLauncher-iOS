@@ -261,6 +261,8 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     if (lwjgl >= LWJGL_34) {
         margv[++margc] = [NSString stringWithFormat:@"-Dorg.lwjgl.shaderc.libname=%@/libchaosspv.dylib", frameworks].UTF8String;
         margv[++margc] = "--enable-native-access=ALL-UNNAMED";
+        // sem as classes para Java 25 da LWJGL: elas criam codigo de um jeito que derruba o Java do iPhone
+        margv[++margc] = "-Djdk.util.jar.version=21";
     }
     if (lwjgl == LWJGL_SDL) {
         // as bibliotecas da 3.4.1, mais o que a 3.4.3 pede (janela/pontes.c)
@@ -391,6 +393,10 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     // as pecas da LWJGL dessa versao vem antes; as do jogo que faltam tem de ficar no mesmo lugar que elas
     NSString *classpath = [NSString stringWithFormat:@"%@/%@/*", librariesPath,
         @[@"lwjgl33", @"lwjgl34", @"lwjglsdl"][lwjgl]];
+    if (lwjgl >= LWJGL_34) {
+        // o que o OpenAL do app nao tem, na frente da classe original
+        classpath = [NSString stringWithFormat:@"%@/lwjglal.jar:%@", librariesPath, classpath];
+    }
     for (NSDictionary *library in lwjgl >= LWJGL_34 ? launchTarget[@"libraries"] : nil) {
         if (![MinecraftResourceUtils isGameLWJGL:library[@"name"] kind:lwjgl]) continue;
         classpath = [classpath stringByAppendingFormat:@":%s/libraries/%@", getenv("GAME_DIR"), library[@"downloads"][@"artifact"][@"path"]];

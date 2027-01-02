@@ -92,7 +92,12 @@ liga iPhone; abre iphone-pt pt-BR; abre iphone-en en-US
 [ "$TELAS" = false ] || for a in 1 2 3 4; do abre "iphone-pt-aba$a" pt-BR $a; done
 for v in "$@"; do joga "$v"; done
 # sem o JIT e sem o StikDebug: o app tem de explicar o que falta
-SIMCTL_CHILD_CHAORTIC_JOGAR=1 SIMCTL_CHILD_CHAORTIC_SEM_JIT=1 xcrun simctl launch "$d" "$id"; sleep 25; guarda sem-jit; xcrun simctl terminate "$d" "$id"
+for l in en-US pt-BR; do
+  # o preparo do jogo manda nao esperar o JIT; aqui tem de esperar
+  plutil -replace debug.debug_skip_wait_jit -bool false "$dados/Documents/launcher_preferences_v2.plist"
+  SIMCTL_CHILD_CHAORTIC_JOGAR=1 SIMCTL_CHILD_CHAORTIC_SEM_JIT=1 xcrun simctl launch "$d" "$id" -AppleLanguages "($l)" -AppleLocale "$l"; sleep 25; guarda sem-jit-$l
+  vivo && echo "sem-jit-$l: aberto" | tee -a fotos/resultado.txt || echo "sem-jit-$l: FECHOU" | tee -a fotos/resultado.txt; xcrun simctl terminate "$d" "$id"
+done
 xcrun simctl shutdown "$d"
 [ "$TELAS" = false ] || { liga iPad; abre ipad-es es; abre ipad-es-aba1 es 1; abre ipad-es-aba4 es 4; }
 cp ~/Library/Logs/DiagnosticReports/*{AngelAura,Metal}* /Library/Logs/DiagnosticReports/*Metal* fotos/ 2>/dev/null

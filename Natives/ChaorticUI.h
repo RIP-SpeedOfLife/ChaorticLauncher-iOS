@@ -13,6 +13,8 @@ UIColor *chColor(unsigned rgb);
 #define CH_ON_GOLD chColor(0x2A1500)
 
 NSString *CT(NSString *pt, NSString *en, NSString *es);
+// Pede um nick e entra como conta offline; done roda depois de entrar
+void chPlayOffline(UIViewController *from, NSString *problem, dispatch_block_t done);
 void ChaorticApplyTheme(UIWindow *window);
 UIButton *chButton(NSString *title, UIColor *color, UIColor *text, void (^tap)(UIButton *b));
 UILabel *chLabel(NSString *text, CGFloat size, UIColor *color, BOOL bold);

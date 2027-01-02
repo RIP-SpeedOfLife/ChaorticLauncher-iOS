@@ -246,11 +246,26 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 - (void)launchMinecraft:(UIButton *)sender {
     if (!PLProfiles.current.selectedProfile) return;
 
-    if (BaseAuthenticator.current == nil) {
-        // Present the account selector if none selected
-        UIViewController *view = [(UINavigationController *)self.splitViewController.viewControllers[0]
-        viewControllers][0];
-        [view performSelector:@selector(selectAccount:) withObject:sender];
+    // Sem conta conectada: avisa que vai entrar offline e pede para confirmar, uma vez por abertura do app
+    static BOOL confirmed;
+    BOOL none = BaseAuthenticator.current == nil;
+    if (none || (!confirmed && !getenv("CHAORTIC_JOGAR") && [BaseAuthenticator.current isKindOfClass:LocalAuthenticator.class])) {
+        UIAlertController *ask = [UIAlertController alertControllerWithTitle:CT(@"Você vai entrar offline", @"You are about to play offline", @"Vas a entrar offline")
+            message:CT(@"Nenhuma conta Microsoft está conectada. Offline dá para jogar sozinho, em LAN e em servidores que aceitam offline. Servidores que exigem conta não vão deixar entrar.",
+                @"No Microsoft account is connected. Offline you can play singleplayer, LAN and servers that accept offline players. Servers that require an account will not let you in.",
+                @"No hay ninguna cuenta de Microsoft conectada. Offline puedes jugar solo, en LAN y en servidores que aceptan offline. Los servidores que exigen cuenta no te dejarán entrar.")
+            preferredStyle:UIAlertControllerStyleAlert];
+        [ask addAction:[UIAlertAction actionWithTitle:CT(@"Entrar offline", @"Play offline", @"Entrar offline") style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+            confirmed = YES;
+            if (none) chPlayOffline(self, nil, ^{ [self launchMinecraft:sender]; });
+            else [self launchMinecraft:sender];
+        }]];
+        [ask addAction:[UIAlertAction actionWithTitle:CT(@"Entrar com a Microsoft", @"Sign in with Microsoft", @"Entrar con Microsoft") style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+            UIViewController *view = [(UINavigationController *)self.splitViewController.viewControllers[0] viewControllers][0];
+            [view performSelector:@selector(selectAccount:) withObject:sender];
+        }]];
+        [ask addAction:[UIAlertAction actionWithTitle:CT(@"Cancelar", @"Cancel", @"Cancelar") style:UIAlertActionStyleCancel handler:nil]];
+        [self presentViewController:ask animated:YES completion:nil];
         return;
     }
 

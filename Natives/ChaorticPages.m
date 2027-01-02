@@ -229,9 +229,8 @@ static void lookForUpdate(dispatch_block_t found) {
     });
 }
 
-@implementation ChaorticHomeViewController
 // So o nick: um jogador, LAN e servidores que aceitam offline. A conta Microsoft salva continua la
-- (void)playOffline:(NSString *)problem {
+void chPlayOffline(UIViewController *from, NSString *problem, dispatch_block_t done) {
     UIAlertController *a = [UIAlertController alertControllerWithTitle:CT(@"Jogar offline", @"Play offline", @"Jugar offline")
         message:problem ?: CT(@"Escolha um nick. Serve para um jogador, LAN e servidores que aceitam offline.",
             @"Choose a nickname. It works in singleplayer, LAN and servers that accept offline players.",
@@ -246,20 +245,22 @@ static void lookForUpdate(dispatch_block_t found) {
     [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
         NSString *nick = weakAlert.textFields.firstObject.text ?: @"";
         if (![nick rangeOfString:@"^[A-Za-z0-9_]{3,16}$" options:NSRegularExpressionSearch].length)
-            return [self playOffline:CT(@"Use de 3 a 16 letras sem acento, números ou _.", @"Use 3 to 16 unaccented letters, numbers or _.", @"Usa de 3 a 16 letras sin acento, números o _.")];
+            return chPlayOffline(from, CT(@"Use de 3 a 16 letras sem acento, números ou _.", @"Use 3 to 16 unaccented letters, numbers or _.", @"Usa de 3 a 16 letras sin acento, números o _."), done);
         NSString *file = [NSString stringWithFormat:@"%s/accounts/%@.json", getenv("AME_HOME"), nick];
         if ([NSFileManager.defaultManager fileExistsAtPath:file] && parseJSONFromFile(file)[@"xboxGamertag"]) // nao apaga a conta Microsoft
-            return [self playOffline:CT(@"Esse nick já é da sua conta Microsoft. Escolha outro ou use Trocar conta.",
-                @"That nickname already belongs to your Microsoft account. Choose another one or use Switch account.", @"Ese nick ya es de tu cuenta de Microsoft. Elige otro o usa Cambiar cuenta.")];
+            return chPlayOffline(from, CT(@"Esse nick já é da sua conta Microsoft. Escolha outro ou use Trocar conta.",
+                @"That nickname already belongs to your Microsoft account. Choose another one or use Switch account.", @"Ese nick ya es de tu cuenta de Microsoft. Elige otro o usa Cambiar cuenta."), done);
         [[[LocalAuthenticator alloc] initWithInput:nick] loginWithCallback:^(id status, BOOL success) {
             setPrefObject(@"internal.selected_account", nick);
             [sidebarViewController updateAccountInfo];
             [NSNotificationCenter.defaultCenter postNotificationName:@"ChaorticAccountChanged" object:nil];
+            if (done) done();
         }];
     }]];
-    [self presentViewController:a animated:YES completion:nil];
+    [from presentViewController:a animated:YES completion:nil];
 }
 
+@implementation ChaorticHomeViewController
 - (void)viewDidLoad {
     [super viewDidLoad];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh) name:@"ChaorticAccountChanged" object:nil];
@@ -323,7 +324,7 @@ static void lookForUpdate(dispatch_block_t found) {
     });
     account.tag = CHAORTIC_ACCOUNT_BUTTON;
     [k addArrangedSubview:rowOf(@[account, chButton(CT(@"Só o nick (offline)", @"Nickname only (offline)", @"Solo el nick (offline)"), CH_CARD_H, CH_CREAM, ^(UIButton *b) {
-        [weakSelf playOffline:nil];
+        if (weakSelf) chPlayOffline(weakSelf, nil, nil);
     })])];
 
     [self title:CT(@"Instâncias", @"Instances", @"Instancias") in:self.body];

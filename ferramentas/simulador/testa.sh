@@ -98,14 +98,16 @@ parado() { # onde o jogo travou: pilhas do Java (vao para o registro) e do resto
 erros="^exit\\(.*called|Game crashed!|^# A fatal error"
 joga() { # versão[:motor gráfico]
   local n=${1//:/-}
-  python3 "$(dirname "$0")/prepara_jogo.py" "$dados/Documents" "${1%%+*}" || { falhas="$falhas baixar-$n"; return; }
+  local zip="" im=SIMCTL_CHILD_V=1   # versao+importa: o jogo entra pelo Importar do computador, sem conta
+  [[ "$1" = *+importa* ]] && { zip=/tmp/importa.zip; rm -f $zip; im=SIMCTL_CHILD_CHAORTIC_IMPORTA=$zip; }
+  python3 "$(dirname "$0")/prepara_jogo.py" "$dados/Documents" "${1%%+*}" $zip || { falhas="$falhas baixar-$n"; return; }
   rm -f "$dados/Documents/latestlog.txt"   # senao le o registro da versao anterior
   local sem=SIMCTL_CHILD_X; [[ "$1" = *+rust ]] && sem=SIMCTL_CHILD_CHAORTIC_RUST   # versao+rust: com a peca em Rust
   # versao+gl: a LWJGL conta no registro quais funcoes graficas faltam
   local gl=SIMCTL_CHILD_Y=1; [[ "$1" = *+gl ]] && gl="SIMCTL_CHILD_JAVA_TOOL_OPTIONS=-Dorg.lwjgl.util.Debug=true"
   local tr=SIMCTL_CHILD_Z=1; [[ "$1" = *+traco* ]] && tr=SIMCTL_CHILD_CHAORTIC_TRACO=1   # versao+traco: cada desenho de um quadro
   local co=SIMCTL_CHILD_W=1; [[ "$1" = *+copia ]] && co=SIMCTL_CHILD_CHAORTIC_COPIA=1   # sem o conserto dos blocos reaproveitados, para comparar
-  env "$gl" $tr $co $sem=1 SIMCTL_CHILD_CHAORTIC_JOGAR=1 xcrun simctl launch "$d" "$id"
+  env "$gl" $tr $co $im $sem=1 SIMCTL_CHILD_CHAORTIC_JOGAR=1 xcrun simctl launch "$d" "$id"
   local r=demorou
   for i in $(seq 60); do
     sleep 4; l="$dados/Documents/latestlog.txt"
@@ -116,6 +118,11 @@ joga() { # versão[:motor gráfico]
   done
   [ "$r" = demorou ] && parado "$n"
   guarda "jogo-$n"; vivo || r=FECHOU
+  if [ -n "$zip" ]; then
+    grep "\[Import\]" "$l" | cut -c1-300; grep -E "MCDL.*Downloading" "$l" | head -12
+    fora=$(cd "$dados/Documents/instances/default"; ls -d versions/fora ../versions saves/Mundo launcher_accounts.json mods/assets 2>/dev/null)
+    [ -z "$fora" ] || { echo "IMPORTOU o que nao devia: $fora"; falhas="$falhas importa-demais"; }
+  fi
   [ "$r" = abriu ] && { m=$(mundo "$n"); r="abriu, $m"; cp "$l" "fotos/jogo-$n-log.txt"; }
   cp "$dados"/Documents/instances/default/hs_err* "$dados"/Documents/instances/default/crash-reports/* fotos/ 2>/dev/null
   echo "jogo $1: $r" | tee -a fotos/resultado.txt "${GITHUB_STEP_SUMMARY:-/dev/null}"; [ "$r" = "abriu, entrou no mundo" ] || { falhas="$falhas jogo-$n"; tail -60 "fotos/jogo-$n-log.txt" | cut -c1-300; }

@@ -1,11 +1,22 @@
 """Prepara uma versão do Minecraft no app instalado no simulador (só para o teste automático).
-uso: prepara_jogo.py <Documents do app> <versão>[:motor gráfico]"""
+uso: prepara_jogo.py <Documents do app> <versão>[:motor gráfico] [arquivo.zip]
+Com o .zip, o jogo não vai para o app: vira o .zip que uma pessoa faria no Windows, para testar o Importar do computador."""
 import hashlib, json, os, plistlib, re, shutil, subprocess, sys, time, urllib.request, zipfile
 from concurrent.futures import ThreadPoolExecutor
 
 casa = sys.argv[1]
 versao, _, motor = sys.argv[2].partition(":")
-jogo = os.path.join(casa, "instances/default")
+real = jogo = os.path.join(casa, "instances/default")
+pacote = sys.argv[3] if len(sys.argv) > 3 else None
+if pacote:
+    jogo = "/tmp/importa/.minecraft"
+    for p in [jogo] + [f"{real}/{n}" for n in ("versions", "libraries", "assets")]: shutil.rmtree(p, ignore_errors=True)
+
+def no_windows(lib):   # o launcher oficial do Windows so baixa o que serve para ele
+    vale = not lib.get("rules")
+    for r in lib.get("rules", []):
+        if r.get("os", {}).get("name", "windows") == "windows": vale = r["action"] == "allow"
+    return vale
 
 def baixa(url, destino, sha=None):
     if os.path.exists(destino): return destino
@@ -26,6 +37,7 @@ pasta = f"{jogo}/versions/{versao}/{versao}"
 v = json.load(open(baixa(item["url"], pasta + ".json"), encoding="utf8"))
 fila = [(v["downloads"]["client"]["url"], pasta + ".jar", v["downloads"]["client"]["sha1"])]
 for lib in v["libraries"]:
+    if pacote and not no_windows(lib): continue
     a = lib["downloads"].get("artifact")
     lwjgl = lib["name"].startswith("org.lwjgl")
     # da 3.4 em diante parte da LWJGL vem do jogo (MinecraftResourceUtils.m)
@@ -56,6 +68,15 @@ for _, jar, _ in fila:
     partes[nome] = open(lib, "rb").read()
     with zipfile.ZipFile(jar, "w", zipfile.ZIP_DEFLATED) as z:
         for n, d in partes.items(): z.writestr(n, d)
+
+if pacote:
+    for n in ("saves/Mundo/level.dat", "launcher_accounts.json", "mods/assets/objects/ab/mod.jar"):   # nada disso pode entrar
+        os.makedirs(os.path.dirname(f"{jogo}/{n}"), exist_ok=True); open(f"{jogo}/{n}", "w").write("x")
+    with zipfile.ZipFile(pacote, "w") as z:
+        for raiz, _, nomes in os.walk(jogo):
+            for n in nomes: z.write(os.path.join(raiz, n), os.path.relpath(os.path.join(raiz, n), os.path.dirname(jogo)))
+        z.writestr("../versions/fora/fora.json", "{}")
+    jogo = real
 
 # so existe no simulador do teste: cada versao comeca sem mundos
 shutil.rmtree(jogo + "/saves", ignore_errors=True)

@@ -164,6 +164,7 @@ add_executable(AngelAuraAmethyst
   LauncherProfileEditorViewController.m
   LauncherProfilesViewController.m
   ChaorticUI.m
+  ChaorticImport.m
   ChaorticJIT.m
   ChaorticPages.m
   LauncherSplitViewController.m

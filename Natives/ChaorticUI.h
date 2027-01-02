@@ -15,6 +15,9 @@ UIColor *chColor(unsigned rgb);
 NSString *CT(NSString *pt, NSString *en, NSString *es);
 // Pede um nick e entra como conta offline; done roda depois de entrar
 void chPlayOffline(UIViewController *from, NSString *problem, dispatch_block_t done);
+// Copia o Minecraft de um .zip ou pasta vindos do computador; devolve as versoes completas e um texto para a pessoa
+NSArray<NSString *> *chImportGame(NSURL *source, void (^progress)(double part), NSString **message);
+void chImportFromComputer(UIViewController *from, void (^done)(NSArray<NSString *> *versions));
 void ChaorticApplyTheme(UIWindow *window);
 UIButton *chButton(NSString *title, UIColor *color, UIColor *text, void (^tap)(UIButton *b));
 UILabel *chLabel(NSString *text, CGFloat size, UIColor *color, BOOL bold);

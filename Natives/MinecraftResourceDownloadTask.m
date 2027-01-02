@@ -15,6 +15,16 @@
 @property AFURLSessionManager* manager;
 @end
 
+// The game itself asks for the account that owns it. Lists, open source libraries and mod loaders do not:
+// a game imported from a computer (ChaorticImport.m) still needs the few that only a phone uses.
+static BOOL isGameFile(NSString *address) {
+    NSURL *url = [NSURL URLWithString:address ?: @""];
+    NSString *host = url.host.lowercaseString ?: @"";
+    if ([host isEqualToString:@"libraries.minecraft.net"]) return [url.path hasPrefix:@"/com/mojang/"] || [url.path hasPrefix:@"/net/minecraft/"];
+    return ![@[@"piston-meta.mojang.com", @"launchermeta.mojang.com", @"repo1.maven.org", @"maven.fabricmc.net",
+        @"maven.quiltmc.org", @"maven.minecraftforge.net", @"maven.neoforged.net"] containsObject:host];
+}
+
 @implementation MinecraftResourceDownloadTask
 
 - (instancetype)init {
@@ -36,7 +46,7 @@
     if (fileExists && [self checkSHA:sha forFile:path altName:altName]) {
         if (success) success();
         return nil;
-    } else if (![self checkAccessWithDialog:YES]) {
+    } else if (self.progress.cancelled || (isGameFile(url) && ![self checkAccessWithDialog:YES])) {
         return nil;
     }
 
@@ -245,7 +255,8 @@
     [self downloadVersionMetadata:version success:^{
         [self downloadAssetMetadataWithSuccess:^{
             NSArray *libTasks = [self downloadClientLibraries];
-            NSArray *assetTasks = [self downloadClientAssets];
+            NSArray *assetTasks = self.progress.cancelled ? nil : [self downloadClientAssets];
+            if (self.progress.cancelled) return; // the reason is already on screen
             // Drop the 1 byte we set initially
             self.progress.totalUnitCount--;
             self.textProgress.totalUnitCount--;
@@ -331,9 +342,9 @@ static BOOL ownerOnThisDevice(void) {
         [self.progress cancel];
         if (show) {
             [self finishDownloadWithErrorString:CT(
-                @"Esta versão ainda não foi baixada. Para baixar, entre uma vez com a conta Microsoft que tem o Minecraft Java. Depois, dá para baixar e jogar só com o nick, sem internet.",
-                @"This version has not been downloaded yet. To download it, sign in once with the Microsoft account that owns Minecraft Java. After that you can download and play with just a nickname, and play without internet.",
-                @"Esta versión aún no se ha descargado. Para descargarla, entra una vez con la cuenta de Microsoft que tiene Minecraft Java. Después podrás descargar y jugar solo con el nick, y jugar sin internet.")];
+                @"Esta versão ainda não foi baixada. Para baixar, entre uma vez com a conta Microsoft que tem o Minecraft Java. Depois, dá para baixar e jogar só com o nick, sem internet. Se já tem o jogo no computador, use Versões > Importar do computador, sem conta.",
+                @"This version has not been downloaded yet. To download it, sign in once with the Microsoft account that owns Minecraft Java. After that you can download and play with just a nickname, and play without internet. If you already have the game on a computer, use Versions > Import from computer, no account needed.",
+                @"Esta versión aún no se ha descargado. Para descargarla, entra una vez con la cuenta de Microsoft que tiene Minecraft Java. Después podrás descargar y jugar solo con el nick, y jugar sin internet. Si ya tienes el juego en una computadora, usa Versiones > Importar de la computadora, sin cuenta.")];
         }
     }
     return accessible;

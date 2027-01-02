@@ -302,9 +302,9 @@ void chPlayOffline(UIViewController *from, NSString *problem, dispatch_block_t d
     [k addArrangedSubview:chLabel(who ? [who stringByReplacingOccurrencesOfString:@"Demo." withString:@""]
         : CT(@"Nenhuma conta", @"No account", @"Ninguna cuenta"), 18, CH_CREAM, YES)];
     if (!acc[@"xboxGamertag"]) [k addArrangedSubview:chLabel(CT(
-        @"Offline: dá para jogar só com o nick, até sem internet, as versões já baixadas. Para baixar, entre uma vez com a conta Microsoft que tem o Minecraft Java.",
-        @"Offline: play downloaded versions with just a nickname, even without internet. To download, sign in once with the Microsoft account that owns Minecraft Java.",
-        @"Offline: juega las versiones descargadas solo con el nick, incluso sin internet. Para descargar, entra una vez con la cuenta de Microsoft que tiene Minecraft Java."), 13, CH_MUTED, NO)];
+        @"Offline: dá para jogar só com o nick, até sem internet, as versões já baixadas. Para baixar, entre uma vez com a conta Microsoft que tem o Minecraft Java. Se já tem o jogo no computador, use Versões > Importar do computador, sem conta.",
+        @"Offline: play downloaded versions with just a nickname, even without internet. To download, sign in once with the Microsoft account that owns Minecraft Java. If you already have the game on a computer, use Versions > Import from computer, no account needed.",
+        @"Offline: juega las versiones descargadas solo con el nick, incluso sin internet. Para descargar, entra una vez con la cuenta de Microsoft que tiene Minecraft Java. Si ya tienes el juego en una computadora, usa Versiones > Importar de la computadora, sin cuenta."), 13, CH_MUTED, NO)];
     UIButton *account = chButton(who ? CT(@"Trocar conta", @"Switch account", @"Cambiar cuenta") : CT(@"Entrar (online)", @"Sign in (online)", @"Entrar (online)"),
         who ? CH_CARD_H : CH_GOLD, who ? CH_CREAM : CH_ON_GOLD, ^(UIButton *b) {
         ChaorticHomeViewController *self = weakSelf;
@@ -387,6 +387,9 @@ void chPlayOffline(UIViewController *from, NSString *problem, dispatch_block_t d
     [self.body addArrangedSubview:rowOf(@[
         chButton(@"Forge / NeoForge", CH_CARD_H, CH_CREAM, ^(UIButton *b) { [weakSelf open:[ForgeInstallViewController new]]; }),
         chButton(@"Modpack", CH_CARD_H, CH_CREAM, ^(UIButton *b) { [weakSelf open:[ModpackInstallViewController new]]; })])];
+    [self.body addArrangedSubview:chButton(CT(@"Importar do computador", @"Import from computer", @"Importar de la computadora"), CH_CARD_H, CH_CREAM, ^(UIButton *b) {
+        if (weakSelf) chImportFromComputer(weakSelf, ^(NSArray<NSString *> *versions) { [weakSelf imported:versions]; });
+    })];
     UISwitch *s = [UISwitch new];
     [s addAction:[UIAction actionWithHandler:^(UIAction *a) {
         weakSelf.all = ((UISwitch *)a.sender).isOn;
@@ -448,6 +451,14 @@ void chPlayOffline(UIViewController *from, NSString *problem, dispatch_block_t d
 
 - (void)created {
     [(LauncherNavigationController *)self.navigationController openTab:0];
+}
+
+- (void)imported:(NSArray<NSString *> *)versions {
+    [(LauncherNavigationController *)self.navigationController fetchLocalVersionList];
+    NSMutableSet *have = [NSMutableSet new];
+    for (NSString *name in profileNames()) [have addObject:versionOf(PLProfiles.current.profiles[name])];
+    for (NSString *v in versions) if (![have containsObject:v]) createProfile(v, v);
+    [self created];
 }
 
 - (void)create:(NSString *)mc button:(UIButton *)b {

@@ -114,6 +114,12 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 - (void)simulatorTest {
     if (!getenv("SIMULATOR_DEVICE_NAME")) return;
     if (getenv("CHAORTIC_ABA")) [self openTab:atoi(getenv("CHAORTIC_ABA"))];
+    if (getenv("CHAORTIC_IMPORTA")) {
+        NSString *message = nil;
+        chImportGame([NSURL fileURLWithPath:@(getenv("CHAORTIC_IMPORTA"))], nil, &message);
+        NSLog(@"[Import] %@", message);
+        [self fetchLocalVersionList];
+    }
     if (!getenv("CHAORTIC_JOGAR")) return;
     [self launchMinecraft:self.buttonInstall];
     // O teste clica no jogo escrevendo em Documents/toque.txt: "dx f dy", nas medidas da interface do Minecraft

@@ -1,4 +1,5 @@
 #import <CommonCrypto/CommonDigest.h>
+#import <sys/utsname.h>
 #import "authenticator/BaseAuthenticator.h"
 #import "ChaorticUI.h"
 #import "LauncherMenuViewController.h"
@@ -886,6 +887,18 @@ static void installQueue(NSMutableArray<NSString *> *queue, NSMutableSet *seen, 
              @"JIT: desactivado. Se activa cuando tocas Jugar."), 15, CH_CREAM, NO)];
 
     [self title:CT(@"Algo deu errado?", @"Something went wrong?", @"¿Algo salió mal?") in:self.body];
+    // Abre o relato no site com modelo e versoes prontos. O que vem depois do # nao e enviado ao site
+    [self.body addArrangedSubview:chButton(CT(@"Contar como foi", @"Tell us how it ran", @"Contar cómo fue"), CH_GOLD, CH_ON_GOLD, ^(UIButton *b) {
+        struct utsname u;
+        uname(&u);
+        NSURLComponents *c = [NSURLComponents new];
+        c.queryItems = @[[NSURLQueryItem queryItemWithName:@"device" value:@(u.machine)],
+            [NSURLQueryItem queryItemWithName:@"ios" value:UIDevice.currentDevice.systemVersion],
+            [NSURLQueryItem queryItemWithName:@"app" value:myVersion()],
+            [NSURLQueryItem queryItemWithName:@"lang" value:CT(@"pt", @"en", @"es")]];
+        NSString *url = [NSString stringWithFormat:@"%@ios-report.html#%@", CH_SITE, c.percentEncodedQuery];
+        [UIApplication.sharedApplication openURL:[NSURL URLWithString:url] options:@{} completionHandler:nil];
+    })];
     [self.body addArrangedSubview:chButton(CT(@"Mandar registro", @"Send log", @"Enviar registro"), CH_ACCENT, UIColor.whiteColor, ^(UIButton *b) {
         NSMutableArray *files = [NSMutableArray new];
         for (NSString *name in @[@"latestlog.old.txt", @"latestlog.txt"]) {

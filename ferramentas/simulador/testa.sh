@@ -27,10 +27,14 @@ abre() { # etiqueta lingua [aba]
 }
 toca() { echo "$1" > "$dados/Documents/t.tmp"; mv "$dados/Documents/t.tmp" "$dados/Documents/toque.txt"; sleep "${2:-4}"; }
 mundo() { # nome da foto: Um jogador, Criar mundo (na lista e na tela de criar) e espera entrar
-  sleep 10; toca "0 0.25 58"; toca "79 1 -42"
-  xcrun simctl io "$d" screenshot "fotos/jogo-$1-criar.png" 2>/dev/null
-  toca "-80 1 -18"
-  for i in $(seq 45); do
+  sleep 10
+  for i in $(seq 0 60); do
+    # o jogo ignora toques enquanto a tela de carregamento some: se nada comecou, toca de novo
+    if [ $((i % 12)) = 0 ] && ! grep -qiE "Starting integrated|Preparing (level|spawn|start)" "$l"; then
+      toca "0 0.25 58"; toca "79 1 -42"
+      xcrun simctl io "$d" screenshot "fotos/jogo-$1-criar.png" 2>/dev/null
+      toca "-80 1 -18"
+    fi
     if grep -qE "logged in with entity id|joined the game" "$l"; then
       sleep 25; xcrun simctl io "$d" screenshot "fotos/jogo-$1-mundo.png" 2>/dev/null
       vivo && ! grep -qE "$erros" "$l" && { echo "entrou no mundo"; return; }
